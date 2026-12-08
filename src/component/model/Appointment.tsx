@@ -1,8 +1,30 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
+import {
+    X,
+    CalendarCheck,
+    MessageSquareHeart,
+    Clock,
+    Info,
+    User,
+    Mail,
+    Phone,
+    Building2,
+    ChevronDown,
+    Sparkles,
+    Stethoscope,
+    CalendarDays,
+    Sun,
+    Sunset,
+    Moon,
+    ChevronLeft,
+    ChevronRight,
+} from 'lucide-react';
 import { getServices, Service } from '@/services/services';
 // dentist selection removed per request
 import { sendConsultation, quickBooking, validateQuickBooking, QuickBookingPayload } from '@/services/appointment';
@@ -27,6 +49,7 @@ const AppointmentModal: React.FC<AppointmentModalProps> = ({
     defaultServiceSlug,
     defaultServiceId,
 }) => {
+    const { t, i18n } = useTranslation();
     const [loading, setLoading] = useState(false);
     const [activeTab, setActiveTab] = useState('consultation');
     const [name, setName] = useState('');
@@ -52,6 +75,40 @@ const AppointmentModal: React.FC<AppointmentModalProps> = ({
     const [pastSlots, setPastSlots] = useState<string[]>([]); // Slots that are in the past (for today)
     const [loadingSlots, setLoadingSlots] = useState(false);
     const [dentistDayData, setDentistDayData] = useState<DentistDayData | null>(null);
+    const [mounted, setMounted] = useState(false);
+    const [timePeriod, setTimePeriod] = useState<'morning' | 'afternoon' | 'evening'>('morning');
+    const customDateInputRef = useRef<HTMLInputElement | null>(null);
+    const dateStripRef = useRef<HTMLDivElement | null>(null);
+
+    useEffect(() => {
+        setMounted(true);
+    }, []);
+
+    // Generate next 14 days for quick horizontal date strip
+    const quickDates = useMemo(() => {
+        const list: { iso: string; weekday: string; dayNum: string; monthLabel: string }[] = [];
+        const weekdayKeys = ['appt_sun', 'appt_mon', 'appt_tue', 'appt_wed', 'appt_thu', 'appt_fri', 'appt_sat'];
+        const enMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const now = new Date();
+        const isEn = i18n.language?.startsWith('en');
+        for (let i = 0; i < 14; i++) {
+            const d = new Date(now);
+            d.setDate(now.getDate() + i);
+            const yyyy = d.getFullYear();
+            const mm = String(d.getMonth() + 1).padStart(2, '0');
+            const dd = String(d.getDate()).padStart(2, '0');
+            const iso = `${yyyy}-${mm}-${dd}`;
+            const weekday = i === 0 ? t('appt_today') : i === 1 ? t('appt_tomorrow') : t(weekdayKeys[d.getDay()]);
+            const monthLabel = isEn ? enMonths[d.getMonth()] : `Th${d.getMonth() + 1}`;
+            list.push({
+                iso,
+                weekday,
+                dayNum: dd,
+                monthLabel,
+            });
+        }
+        return list;
+    }, [t, i18n.language]);
 
     // Working hours configuration (8:00 - 20:00)
     const WORK_START_HOUR = 8;
@@ -119,10 +176,19 @@ const AppointmentModal: React.FC<AppointmentModalProps> = ({
 
     // Fetch dentist appointments when date or dentistId changes
     useEffect(() => {
-        if (!isOpen || !date || dentistId === '') {
+        if (!isOpen || !date) {
             setAvailableSlots([]);
             setBookedSlots([]);
             setPastSlots([]);
+            setDentistDayData(null);
+            return;
+        }
+
+        if (dentistId === '') {
+            const { available, booked, past } = calculateAllSlots([], date);
+            setAvailableSlots(available);
+            setBookedSlots(booked);
+            setPastSlots(past);
             setDentistDayData(null);
             return;
         }
@@ -169,6 +235,13 @@ const AppointmentModal: React.FC<AppointmentModalProps> = ({
 
     // client-side min date for date input (YYYY-MM-DD)
     const todayIso = new Date().toISOString().slice(0, 10);
+
+    // Default to today's date when opening modal if no date selected yet
+    useEffect(() => {
+        if (isOpen && !date) {
+            setDate(todayIso);
+        }
+    }, [isOpen, date, todayIso]);
     const formatDateForBackend = (isoDate: string) => {
         if (!isoDate) return isoDate;
         // Normalize various input forms (yyyy-MM-dd, dd-MM-yyyy, dd/MM/yyyy) -> yyyy-MM-dd
@@ -229,6 +302,9 @@ const AppointmentModal: React.FC<AppointmentModalProps> = ({
 
 
         (async () => {
+            if (typeof window === 'undefined' || !localStorage.getItem('accessToken')) {
+                return;
+            }
             try {
                 const meRes = await UserAPI.getMe();
                 // meRes may be ApiResponse<UserMe> or raw UserMe
@@ -329,7 +405,7 @@ const AppointmentModal: React.FC<AppointmentModalProps> = ({
                 };
                 const json = await sendConsultation(payload);
                 if (json && json.success) {
-                    toast.success('Thông tin tư vấn của bạn đã được gửi thành công. Chúng tôi sẽ liên hệ với bạn sớm nhất', {
+                    toast.success(t('appt_success_consult'), {
                         position: "top-right",
                         autoClose: 5000,
                         hideProgressBar: false,
@@ -348,7 +424,7 @@ const AppointmentModal: React.FC<AppointmentModalProps> = ({
                     setBranchId('');
                     //  setTimeout(() => onClose(), 1200);
                 } else {
-                    const msg = json?.message || 'Gửi tư vấn thất bại';
+                    const msg = json?.message || t('appt_fail_consult');
                     toast.error(msg, {
                         position: "top-right",
                         autoClose: 5000,
@@ -364,6 +440,14 @@ const AppointmentModal: React.FC<AppointmentModalProps> = ({
             }
 
             if (activeTab === 'appointment') {
+                if (!date) {
+                    toast.error(t('appt_err_select_date'));
+                    return;
+                }
+                if (!time) {
+                    toast.error(t('appt_err_select_time'));
+                    return;
+                }
                 // Build robust scheduled time representations to avoid device timezone/parsing issues.
                 const buildScheduledIsoAndLocal = (dateStr: string, timeStr: string) => {
                     const pad = (n: number) => String(n).padStart(2, '0');
@@ -432,7 +516,7 @@ const AppointmentModal: React.FC<AppointmentModalProps> = ({
                 try {
                     const json = await quickBooking(payload);
                     if (json && json.success) {
-                        const msg = 'Lịch hẹn của bạn đã được đặt thành công. Chúng tôi sẽ liên hệ xác nhận với bạn sớm nhất';
+                        const msg = t('appt_success_book');
                         toast.success(msg, {
                             position: "top-right",
                             autoClose: 5000,
@@ -453,7 +537,7 @@ const AppointmentModal: React.FC<AppointmentModalProps> = ({
                         setTime('');
                         setNotes('');
                     } else {
-                        const msg = json?.message || 'Đặt hẹn thất bại';
+                        const msg = json?.message || t('appt_fail_book');
                         toast.error(msg, {
                             position: "top-right",
                             autoClose: 5000,
@@ -488,7 +572,7 @@ const AppointmentModal: React.FC<AppointmentModalProps> = ({
                                             setBookedSlots(booked);
                                             setPastSlots(past);
                                         }
-                                        toast.info('Danh sách khung giờ đã được cập nhật. Vui lòng chọn khung giờ khác.', {
+                                        toast.info(t('appt_slots_updated'), {
                                             position: "top-right",
                                             autoClose: 4000,
                                             hideProgressBar: false,
@@ -510,7 +594,7 @@ const AppointmentModal: React.FC<AppointmentModalProps> = ({
                 } catch (bookingErr) {
                     console.error('Booking error', bookingErr);
                     const apiMsg = (bookingErr as any)?.response?.data?.message;
-                    const msg = apiMsg || 'Đặt hẹn thất bại';
+                    const msg = apiMsg || t('appt_fail_book');
                     toast.error(msg, {
                         position: "top-right",
                         autoClose: 5000,
@@ -566,7 +650,7 @@ const AppointmentModal: React.FC<AppointmentModalProps> = ({
             }
         } catch (err) {
             console.error('Submit error', err);
-            toast.error('Lỗi mạng hoặc máy chủ', {
+            toast.error(t('appt_network_error'), {
                 position: "top-right",
                 autoClose: 5000,
                 hideProgressBar: false,
@@ -588,12 +672,20 @@ const AppointmentModal: React.FC<AppointmentModalProps> = ({
         exit: { y: '100vh', opacity: 0 },
     };
 
-    if (!isOpen) return null;
+    if (!isOpen || !mounted) return null;
 
-    return (
+    const inputClass =
+        'w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50/70 text-gray-800 text-sm focus:bg-white focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 focus:outline-none transition-all';
+    const inputWithIconClass =
+        'w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50/70 text-gray-800 text-sm focus:bg-white focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 focus:outline-none transition-all';
+    const selectWithIconClass =
+        'w-full pl-10 pr-9 py-2.5 rounded-xl border border-gray-200 bg-gray-50/70 text-gray-800 text-sm focus:bg-white focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 focus:outline-none transition-all cursor-pointer';
+    const labelClass = 'block text-xs font-semibold text-gray-700 mb-1.5';
+
+    return createPortal(
         <AnimatePresence>
             <motion.div
-                className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+                className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-3 sm:p-4"
                 variants={backdropVariants}
                 initial="hidden"
                 animate="visible"
@@ -601,408 +693,544 @@ const AppointmentModal: React.FC<AppointmentModalProps> = ({
                 onClick={onClose}
             >
                 <motion.div
-                    className="bg-white p-8 rounded-3xl shadow-xl w-full md:max-w-4xl max-w-lg mx-auto relative h-full md:h-auto"
+                    className="bg-white rounded-3xl shadow-2xl border border-gray-100 w-full max-w-2xl mx-auto relative flex flex-col max-h-[90vh] overflow-hidden"
                     variants={modalVariants}
                     onClick={(e) => e.stopPropagation()}
                 >
-                    <button
-                        onClick={onClose}
-                        className="absolute top-2 right-8 cursor-pointer text-gray-400 hover:text-white hover:bg-gray-400 backdrop-blur-2xl rounded-full transition-colors flex items-center gap-2 p-2"
-                        aria-label="Close modal"
-                    >
-                        <svg className="w-6 h-6 hover:bg-red-500 rounded-2xl " fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path>
-                        </svg>
-                        Đóng
-                    </button>
+                    {/* Top bar with modern segmented tabs and close button */}
+                    <div className="px-5 sm:px-7 pt-5 pb-4 border-b border-gray-100 flex items-center justify-between gap-4 bg-white shrink-0">
+                        <div className="grid grid-cols-2 bg-gray-100 p-1 rounded-xl flex-1 max-w-sm">
+                            <button
+                                type="button"
+                                className={`relative flex items-center justify-center gap-2 py-2 px-3 text-xs sm:text-sm font-semibold rounded-lg transition-colors cursor-pointer ${
+                                    activeTab === 'consultation'
+                                        ? 'text-gray-900'
+                                        : 'text-gray-500 hover:text-gray-800'
+                                }`}
+                                onClick={() => setActiveTab('consultation')}
+                            >
+                                {activeTab === 'consultation' && (
+                                    <motion.span
+                                        layoutId="appointment-tab-pill"
+                                        transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                                        className="absolute inset-0 bg-white rounded-lg shadow-sm"
+                                    />
+                                )}
+                                <MessageSquareHeart className={`w-4 h-4 relative z-10 ${activeTab === 'consultation' ? 'text-teal-600' : ''}`} />
+                                <span className="relative z-10">{t('appt_tab_consultation')}</span>
+                            </button>
 
-                    {/* Header Tab */}
-                    <div className="flex justify-center mb-6 mt-5 border-b border-gray-200">
-                        <button
-                            className={`py-2 px-4 font-semibold w-full relative ${activeTab === 'consultation' ? 'text-white bg-purple-500 rounded-md' : 'text-gray-500 hover:text-gray-700'}`}
-                            onClick={() => setActiveTab('consultation')}
-                        >
-                            Tư vấn
-                            {activeTab === 'consultation' && <motion.div className="absolute bottom-[-2px] left-0 right-0 h-1 bg-purple-600 rounded-t-lg" layoutId="underline" />}
-                        </button>
+                            <button
+                                type="button"
+                                className={`relative flex items-center justify-center gap-2 py-2 px-3 text-xs sm:text-sm font-semibold rounded-lg transition-colors cursor-pointer ${
+                                    activeTab === 'appointment'
+                                        ? 'text-gray-900'
+                                        : 'text-gray-500 hover:text-gray-800'
+                                }`}
+                                onClick={() => setActiveTab('appointment')}
+                            >
+                                {activeTab === 'appointment' && (
+                                    <motion.span
+                                        layoutId="appointment-tab-pill"
+                                        transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                                        className="absolute inset-0 bg-white rounded-lg shadow-sm"
+                                    />
+                                )}
+                                <CalendarCheck className={`w-4 h-4 relative z-10 ${activeTab === 'appointment' ? 'text-teal-600' : ''}`} />
+                                <span className="relative z-10">{t('appt_tab_appointment')}</span>
+                            </button>
+                        </div>
 
                         <button
-                            className={`py-2 px-4 font-semibold w-full relative ${activeTab === 'appointment' ? 'text-white bg-purple-500 rounded-md' : 'text-gray-500 hover:text-gray-700'}`}
-                            onClick={() => setActiveTab('appointment')}
+                            type="button"
+                            onClick={onClose}
+                            className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500 hover:text-gray-800 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                            aria-label="Close modal"
                         >
-                            Đặt lịch hẹn
-                            {activeTab === 'appointment' && <motion.div className="absolute bottom-[-2px] left-0 right-0 h-1 bg-purple-600 rounded-t-lg" layoutId="underline" />}
+                            <X className="w-4 h-4" />
                         </button>
                     </div>
 
+                    <div className="px-5 sm:px-7 py-6 overflow-y-auto flex-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
                     <AnimatePresence mode="wait">
                         {activeTab === 'consultation' && (
-                            <motion.form key="consultation" onSubmit={handleSubmit} initial={{ opacity: 0, x: -50 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 50 }} transition={{ duration: 0.3 }} className="space-y-4 overflow-y-auto h-[70vh] scrollbar-hide overflow-x-hidden">
-                                <div className="flex items-center gap-1">
-                                    <motion.img src="/IMGLADING/Camtudental-doctor-holding-phone-to-support-customers-797x1024.png" alt="Image" className='w-20 h-40 object-cover' />
-                                    <h1 className='md:text-5xl text-5xl roboto-900 bg-clip-text bg-gradient-to-bl from-purple-600 via-yellow-400 to-purple-600 text-transparent mb-4'>Tư vấn dịch vụ nha khoa</h1>
+                            <motion.form key="consultation" onSubmit={handleSubmit} initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 16 }} transition={{ duration: 0.18 }} className="space-y-4">
+                                <div className="pb-1">
+                                    <h2 className="text-xl sm:text-2xl font-bold text-gray-900 tracking-tight">
+                                        {t('appt_consult_title')}
+                                    </h2>
+                                    <p className="text-xs sm:text-sm text-gray-500 mt-1">
+                                        {t('appt_consult_subtitle')}
+                                    </p>
                                 </div>
 
-                                <div className="md:flex md:items-center md:justify-between md:gap-10">
-                                    <div className="mt-5 md:w-full">
-                                        <label className="block text-purple-700">Họ và tên</label>
-                                        <input type="text" value={name} onChange={(e) => setName(e.target.value)} className="w-full mt-1 p-3 border-b border-b-yellow-400 border-gray-300 focus:outline-none" required />
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div>
+                                        <label className={labelClass}>{t('appt_full_name')}</label>
+                                        <div className="relative">
+                                            <User className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                            <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('appt_full_name_placeholder')} className={inputWithIconClass} required />
+                                        </div>
                                     </div>
-                                    <div className="mt-5 md:w-full">
-                                        <label className="block text-purple-700">Email</label>
-                                        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full mt-1 p-3 border-b border-b-yellow-400 border-gray-300 focus:outline-none" required />
-                                    </div>
-                                </div>
-
-                                <div className="mt-5 md:flex md:items-center md:justify-between md:gap-10">
-                                    <div className="mt-5 md:w-full">
-                                        <label className="block text-purple-700">Số điện thoại</label>
-                                        <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full mt-1 p-3 border-b border-b-yellow-400 border-gray-300 focus:outline-none" required />
-                                    </div>
-
-
-                                    <div className="md:w-full mt-5">
-                                        <h3 className="text-purple-700 mb-4">Phương thức tư vấn</h3>
-                                        <div className="w-full flex flex-wrap gap-4 items-center">
-                                            {/* Tiêu đề cho các tùy chọn radio */}
-
-
-                                            {/* Nhóm các radio buttons */}
-                                            <div className="flex flex-wrap gap-4">
-                                                {/* Radio button cho Zalo */}
-                                                <label className="flex items-center gap-2">
-                                                    <input
-                                                        type="radio"
-                                                        name="consultationMethod"
-                                                        value="Zalo"
-                                                        checked={consultationMethod === "Zalo"}
-                                                        onChange={(e) => setConsultationMethod(e.target.value)}
-                                                        className="form-radio h-4 w-4 text-indigo-600 transition duration-150 ease-in-out"
-                                                    />
-                                                    <span className="text-yellow-500">Zalo</span>
-                                                </label>
-
-                                                {/* Radio button cho Hotline */}
-                                                <label className="flex items-center gap-2">
-                                                    <input
-                                                        type="radio"
-                                                        name="consultationMethod"
-                                                        value="Hotline"
-                                                        checked={consultationMethod === "Hotline"}
-                                                        onChange={(e) => setConsultationMethod(e.target.value)}
-                                                        className="form-radio h-4 w-4 text-indigo-600 transition duration-150 ease-in-out"
-                                                    />
-                                                    <span className="text-yellow-500">Hotline</span>
-                                                </label>
-
-                                                {/* Radio button cho Email */}
-                                                <label className="flex items-center gap-2">
-                                                    <input
-                                                        type="radio"
-                                                        name="consultationMethod"
-                                                        value="Email"
-                                                        checked={consultationMethod === "Email"}
-                                                        onChange={(e) => setConsultationMethod(e.target.value)}
-                                                        className="form-radio h-4 w-4 text-indigo-600 transition duration-150 ease-in-out"
-                                                    />
-                                                    <span className="text-yellow-500">Email</span>
-                                                </label>
-
-                                                {/* Radio button cho Phone */}
-                                                <label className="flex items-center gap-2">
-                                                    <input
-                                                        type="radio"
-                                                        name="consultationMethod"
-                                                        value="Phone"
-                                                        checked={consultationMethod === "Phone"}
-                                                        onChange={(e) => setConsultationMethod(e.target.value)}
-                                                        className="form-radio h-4 w-4 text-indigo-600 transition duration-150 ease-in-out"
-                                                    />
-                                                    <span className="text-yellow-500">Phone</span>
-                                                </label>
-                                            </div>
+                                    <div>
+                                        <label className={labelClass}>{t('appt_email')}</label>
+                                        <div className="relative">
+                                            <Mail className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="email@example.com" className={inputWithIconClass} required />
                                         </div>
                                     </div>
                                 </div>
 
-                                <div className="mt-5 md:w-full">
-                                    <label className="block text-purple-700">Chi nhánh (tuỳ chọn)</label>
-                                    <select value={branchId} onChange={(e) => setBranchId(e.target.value === '' ? '' : Number(e.target.value))} className="w-full mt-1 p-3 rounded-md border border-yellow-400 focus:outline-none">
-                                        <option value="">Chọn chi nhánh</option>
-                                        {branches.map(b => <option key={b.id} value={b.id}>{b.name}{b.address ? ` - ${b.address}` : ''}</option>)}
-                                    </select>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div>
+                                        <label className={labelClass}>{t('appt_phone')}</label>
+                                        <div className="relative">
+                                            <Phone className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                            <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="09xx xxx xxx" className={inputWithIconClass} required />
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <label className={labelClass}>{t('appt_branch_optional')}</label>
+                                        <div className="relative">
+                                            <Building2 className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                            <select value={branchId} onChange={(e) => setBranchId(e.target.value === '' ? '' : Number(e.target.value))} className={selectWithIconClass}>
+                                                <option value="">{t('appt_select_branch')}</option>
+                                                {branches.map(b => <option key={b.id} value={b.id}>{b.name}{b.address ? ` - ${b.address}` : ''}</option>)}
+                                            </select>
+                                            <ChevronDown className="w-4 h-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                        </div>
+                                    </div>
                                 </div>
 
-                                <div className="mt-5">
-                                    <label className="block text-purple-700">Nội dung tư vấn</label>
-                                    <textarea value={consultationContent || notes} onChange={(e) => { setConsultationContent(e.target.value); setNotes(e.target.value); }} rows={4} className="w-full mt-1 p-3 border border-yellow-400 rounded-2xl focus:outline-none " />
+                                <div>
+                                    <label className={labelClass}>{t('appt_consult_method')}</label>
+                                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                                        {(['Zalo', 'Hotline', 'Email', 'Phone'] as const).map((method) => (
+                                            <label
+                                                key={method}
+                                                className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-medium cursor-pointer transition-all ${
+                                                    consultationMethod === method
+                                                        ? 'border-teal-600 bg-teal-50 text-teal-700 font-semibold'
+                                                        : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:bg-gray-50'
+                                                }`}
+                                            >
+                                                <input
+                                                    type="radio"
+                                                    name="consultationMethod"
+                                                    value={method}
+                                                    checked={consultationMethod === method}
+                                                    onChange={(e) => setConsultationMethod(e.target.value)}
+                                                    className="sr-only"
+                                                />
+                                                <span className={`w-1.5 h-1.5 rounded-full ${consultationMethod === method ? 'bg-teal-600' : 'bg-gray-300'}`} />
+                                                <span>{method}</span>
+                                            </label>
+                                        ))}
+                                    </div>
                                 </div>
 
-                                {/* {feedback && <div className={`p-3 rounded-md ${feedback.type === 'success' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>{feedback.message}</div>} */}
+                                <div>
+                                    <label className={labelClass}>{t('appt_consult_content')}</label>
+                                    <textarea
+                                        value={consultationContent || notes}
+                                        onChange={(e) => { setConsultationContent(e.target.value); setNotes(e.target.value); }}
+                                        rows={3}
+                                        placeholder={t('appt_consult_content_placeholder')}
+                                        className={inputClass}
+                                    />
+                                </div>
 
-                                <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} type="submit" className="w-full bg-purple-600 text-white font-semibold py-3 rounded-md transition duration-300 hover:bg-purple-700" disabled={loading}>
-                                    {loading ? 'Đang gửi...' : 'Gửi yêu cầu tư vấn'}
+                                <motion.button
+                                    whileHover={{ scale: 1.01 }}
+                                    whileTap={{ scale: 0.99 }}
+                                    type="submit"
+                                    className="w-full bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold py-3.5 rounded-xl shadow-sm transition-colors cursor-pointer disabled:opacity-60"
+                                    disabled={loading}
+                                >
+                                    {loading ? t('appt_sending') : t('appt_submit_consult')}
                                 </motion.button>
                             </motion.form>
                         )}
 
                         {activeTab === 'appointment' && (
-                            <motion.form key="appointment" onSubmit={handleSubmit} initial={{ opacity: 0, x: 50 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -50 }} transition={{ duration: 0.3 }} className="space-y-4 overflow-y-auto h-[70vh] scrollbar-hide overflow-x-hidden">
-                                <div className="flex items-center gap-1">
-                                    <motion.img src="/IMGLADING/Camtudental-doctor-holding-phone-to-support-customers-797x1024.png" alt="Image" className='w-20 h-40 object-cover' />
-                                    <h1 className='md:text-5xl text-5xl roboto-900 bg-clip-text bg-gradient-to-bl from-purple-600 via-yellow-400 to-purple-600 text-transparent mb-4'>Vui lòng điền thông tin đặt hẹn</h1>
+                            <motion.form key="appointment" onSubmit={handleSubmit} initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }} transition={{ duration: 0.18 }} className="space-y-4">
+                                <div className="pb-1">
+                                    <h2 className="text-xl sm:text-2xl font-bold text-gray-900 tracking-tight">
+                                        {t('appt_book_title')}
+                                    </h2>
+                                    <p className="text-xs sm:text-sm text-gray-500 mt-1">
+                                        {t('appt_book_subtitle')}
+                                    </p>
                                 </div>
 
-                                <div className="md:flex md:items-center md:justify-between md:gap-10">
-                                    <div className="md:w-full">
-                                        <label className="block text-purple-700">Họ và tên</label>
-                                        <input type="text" value={name} onChange={(e) => setName(e.target.value)} className="w-full mt-1 p-3 border-b-2 border-b-yellow-400 border-gray-300 focus:outline-none" required />
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div>
+                                        <label className={labelClass}>{t('appt_full_name')}</label>
+                                        <div className="relative">
+                                            <User className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                            <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('appt_full_name_placeholder')} className={inputWithIconClass} required />
+                                        </div>
                                     </div>
-                                    <div className="md:w-full">
-                                        <label className="block text-purple-700">Email</label>
-                                        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full mt-1 p-3 border-b-2 border-b-yellow-400 border-gray-300 focus:outline-none" required />
+                                    <div>
+                                        <label className={labelClass}>{t('appt_email')}</label>
+                                        <div className="relative">
+                                            <Mail className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="email@example.com" className={inputWithIconClass} required />
+                                        </div>
                                     </div>
                                 </div>
 
-                                <div className="md:flex md:items-center md:justify-between md:gap-10">
-                                    <div className="md:w-full">
-                                        <label className="block text-purple-700">Số điện thoại</label>
-                                        <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full mt-1 p-3 border-b-2 border-b-yellow-400 border-gray-300 focus:outline-none" required />
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div>
+                                        <label className={labelClass}>{t('appt_phone')}</label>
+                                        <div className="relative">
+                                            <Phone className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                            <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="09xx xxx xxx" className={inputWithIconClass} required />
+                                        </div>
                                     </div>
+                                    <div>
+                                        <label className={labelClass}>{t('appt_branch')}</label>
+                                        <div className="relative">
+                                            <Building2 className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                            <select value={branchId} onChange={(e) => setBranchId(e.target.value === '' ? '' : Number(e.target.value))} className={selectWithIconClass} required>
+                                                <option value="">{t('appt_select_branch')}</option>
+                                                {branches.map(b => <option key={b.id} value={b.id}>{b.name}{b.address ? ` - ${b.address}` : ''}</option>)}
+                                            </select>
+                                            <ChevronDown className="w-4 h-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                        </div>
+                                    </div>
+                                </div>
 
-                                    <div className="md:w-full">
-                                        <h3 className="text-purple-700 mb-4">Chọn dịch vụ</h3>
-                                        <select value={serviceId} onChange={(e) => setServiceId(e.target.value === '' ? '' : Number(e.target.value))}
-                                            className="w-full p-3 rounded-md border border-yellow-400 focus:outline-none" required>
-                                            <option value="">Chọn dịch vụ</option>
-                                            {services.map((s) => (
-                                                <option key={s.id} value={s.id}>
-                                                    {s.name}
-                                                    {typeof s.price === 'number' ? ` - ${s.price.toLocaleString('vi-VN')}đ` : ''}
-                                                    {typeof s.durationMinutes === 'number' ? ` • ${s.durationMinutes} phút` : ''}
-                                                </option>
-                                            ))}
-                                        </select>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div>
+                                        <label className={labelClass}>{t('appt_select_service')}</label>
+                                        <div className="relative">
+                                            <Sparkles className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                            <select value={serviceId} onChange={(e) => setServiceId(e.target.value === '' ? '' : Number(e.target.value))} className={selectWithIconClass} required>
+                                                <option value="">{t('appt_select_service')}</option>
+                                                {services.map((s) => (
+                                                    <option key={s.id} value={s.id}>
+                                                        {s.name}
+                                                        {typeof s.price === 'number' ? ` - ${s.price.toLocaleString('vi-VN')}đ` : ''}
+                                                        {typeof s.durationMinutes === 'number' ? ` • ${s.durationMinutes} ${t('appt_minutes')}` : ''}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                            <ChevronDown className="w-4 h-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                        </div>
 
-                                        {/* Thông tin dịch vụ đã chọn */}
-                                        {serviceId !== '' && (
-                                            (() => {
-                                                const svc = services.find(s => s.id === Number(serviceId));
-                                                if (!svc) return null;
-                                                return (
-                                                    <div className="mt-3 rounded-xl border border-purple-200 bg-purple-50/60 p-3 text-sm text-gray-700">
-                                                        <div className="font-semibold text-purple-800">{svc.name}</div>
-                                                        <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
-                                                            {typeof svc.price === 'number' && (
-                                                                <span className="inline-flex items-center gap-1 text-purple-700">
-                                                                    <span className="font-medium">Giá:</span> {svc.price.toLocaleString('vi-VN')}đ
-                                                                </span>
-                                                            )}
-                                                            {typeof svc.durationMinutes === 'number' && (
-                                                                <span className="inline-flex items-center gap-1 text-purple-700">
-                                                                    <span className="font-medium">Thời lượng:</span> {svc.durationMinutes} phút
-                                                                </span>
-                                                            )}
-                                                        </div>
-                                                        {svc.description && (
-                                                            <p className="mt-1 text-gray-600">{svc.description}</p>
+                                        {serviceId !== '' && (() => {
+                                            const svc = services.find(s => s.id === Number(serviceId));
+                                            if (!svc) return null;
+                                            return (
+                                                <div className="mt-2.5 rounded-xl border border-teal-100 bg-teal-50/60 p-3 text-xs sm:text-sm text-gray-700">
+                                                    <div className="font-semibold text-teal-800">{svc.name}</div>
+                                                    <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-teal-700">
+                                                        {typeof svc.price === 'number' && (
+                                                            <span><span className="font-medium">{t('appt_price')}</span> {svc.price.toLocaleString('vi-VN')}đ</span>
+                                                        )}
+                                                        {typeof svc.durationMinutes === 'number' && (
+                                                            <span><span className="font-medium">{t('appt_duration')}</span> {svc.durationMinutes} {t('appt_minutes')}</span>
                                                         )}
                                                     </div>
-                                                );
-                                            })()
-                                        )}
+                                                    {svc.description && <p className="mt-1 text-gray-600 text-xs">{svc.description}</p>}
+                                                </div>
+                                            );
+                                        })()}
                                     </div>
 
-                                </div>
-                                <div className="md:flex md:items-center flex-col md:justify-between md:gap-10">
-                                    <div className="md:w-full">
-                                        <h3 className="text-purple-700 mb-4">Chọn nha sĩ</h3>
-                                        <select value={dentistId} onChange={(e) => setDentistId(e.target.value === '' ? '' : Number(e.target.value))}
-                                            className="w-full p-3 rounded-md border border-yellow-400 focus:outline-none"
-                                            required>
-                                            <option value="">Chọn nha sĩ</option>
-                                            {dentists.map((d) => <option key={d.id} value={d.id}>{d.name}{d.specialization ? ` - ${d.specialization}` : ''}</option>)}
-                                        </select>
-                                    </div>
-
-                                    {/* Thông tin nha sĩ được chọn */}
-                                    {dentistId !== '' && (
-                                        <>
-                                            <div className="rounded-xl border border-purple-200 bg-purple-50/60 p-3 text-sm text-gray-700 md:w-full">
-                                                {(() => {
-                                                    const dent = dentists.find(d => d.id === Number(dentistId));
-                                                    if (!dent) return null;
-                                                    return (
-                                                        <div>
-                                                            <div className="font-semibold text-purple-800">{dent.name}</div>
-                                                            <div className="mt-1 flex flex-col gap-x-4 gap-y-1">
-                                                                <span className="inline-flex items-center gap-1 text-purple-700">
-                                                                    <span className="font-medium">Email:</span> {dent.email}
-                                                                </span>
-                                                                <span className="inline-flex items-center gap-1 text-purple-700"></span>
-                                                                {/* <span className="font-medium">Sđt: {dent.phone}</span> */}
-                                                            </div>
-                                                            {dent.specialization && (
-                                                                <p className="mt-1 text-gray-600">{dent.specialization}</p>
-
-                                                            )}
-                                                        </div>
-                                                    );
-                                                })()}
-                                            </div>
-                                        </>
-                                    )}
-                                </div>
-
-                                <div className="md:w-full mt-4">
-                                    <label className="block text-purple-700">Chi nhánh</label>
-                                    <select value={branchId} onChange={(e) => setBranchId(e.target.value === '' ? '' : Number(e.target.value))}
-                                        className="w-full p-3 rounded-md border border-yellow-400 focus:outline-none" required>
-                                        <option value="">Chọn chi nhánh</option>
-                                        {branches.map(b => <option key={b.id} value={b.id}>{b.name}{b.address ? ` - ${b.address}` : ''}</option>)}
-                                    </select>
-                                </div>
-
-
-                                <div className="grid grid-cols-2 gap-4">
                                     <div>
-                                        <label className="block text-purple-700">Ngày</label>
-                                        <input type="date" value={date} onChange={(e) => { setDate(e.target.value); setTime(''); }} min={todayIso} className="w-full mt-1 p-3 border-b-2 border-b-yellow-400 border-gray-300 focus:outline-none" required />
-                                    </div>
-                                    <div>
-                                        <label className="block text-purple-700">Giờ</label>
-                                        <input type="time" readOnly value={time} onChange={(e) => setTime(e.target.value)} min="08:00" max="20:00" className="w-full mt-1 p-3 border-b-2 border-b-yellow-400 border-gray-300 focus:outline-none" required />
+                                        <label className={labelClass}>{t('appt_select_dentist')}</label>
+                                        <div className="relative">
+                                            <Stethoscope className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                            <select value={dentistId} onChange={(e) => setDentistId(e.target.value === '' ? '' : Number(e.target.value))} className={selectWithIconClass} required>
+                                                <option value="">{t('appt_select_dentist')}</option>
+                                                {dentists.map((d) => <option key={d.id} value={d.id}>{d.name}{d.specialization ? ` - ${d.specialization}` : ''}</option>)}
+                                            </select>
+                                            <ChevronDown className="w-4 h-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                        </div>
+
+                                        {dentistId !== '' && (() => {
+                                            const dent = dentists.find(d => d.id === Number(dentistId));
+                                            if (!dent) return null;
+                                            return (
+                                                <div className="mt-2.5 rounded-xl border border-teal-100 bg-teal-50/60 p-3 text-xs sm:text-sm text-gray-700">
+                                                    <div className="font-semibold text-teal-800">{dent.name}</div>
+                                                    <div className="mt-1 text-teal-700 break-all">
+                                                        <span className="font-medium">Email:</span> {dent.email}
+                                                    </div>
+                                                    {dent.specialization && <p className="mt-1 text-gray-600 text-xs">{dent.specialization}</p>}
+                                                </div>
+                                            );
+                                        })()}
                                     </div>
                                 </div>
 
-                                {/* Available Time Slots */}
-                                {date && dentistId !== '' && (
-                                    <div className="mt-4">
-                                        <label className="block text-purple-700 mb-2">
-                                            Chọn khung giờ
-                                            {dentistDayData && (
-                                                <span className="text-sm text-gray-500 ml-2">
-                                                    ({dentistDayData.totalAppointments} lịch hẹn trong ngày)
+                                {/* Modern Quick-Date Strip */}
+                                <div>
+                                    <div className="flex items-center justify-between mb-2">
+                                        <label className="text-xs font-semibold text-gray-700 flex items-center gap-1.5">
+                                            <CalendarDays className="w-4 h-4 text-teal-600" />
+                                            <span>{t('appt_date')}</span>
+                                            {date && (
+                                                <span className="ml-1 px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 font-semibold text-[11px]">
+                                                    {date.split('-').reverse().join('/')}
                                                 </span>
                                             )}
                                         </label>
 
-                                        {/* Legend */}
-                                        <div className="flex flex-wrap gap-4 mb-3 text-xs">
+                                        <div className="flex items-center gap-2">
                                             <div className="flex items-center gap-1">
-                                                <span className="w-4 h-4 rounded bg-white border border-purple-300"></span>
-                                                <span className="text-gray-600">Còn trống</span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => dateStripRef.current?.scrollBy({ left: -220, behavior: 'smooth' })}
+                                                    className="w-6 h-6 rounded-full border border-gray-200 bg-white hover:bg-gray-50 text-gray-500 hover:text-gray-800 flex items-center justify-center transition-colors cursor-pointer"
+                                                    aria-label="Ngày trước"
+                                                >
+                                                    <ChevronLeft className="w-3.5 h-3.5" />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => dateStripRef.current?.scrollBy({ left: 220, behavior: 'smooth' })}
+                                                    className="w-6 h-6 rounded-full border border-gray-200 bg-white hover:bg-gray-50 text-gray-500 hover:text-gray-800 flex items-center justify-center transition-colors cursor-pointer"
+                                                    aria-label="Ngày tiếp theo"
+                                                >
+                                                    <ChevronRight className="w-3.5 h-3.5" />
+                                                </button>
                                             </div>
-                                            <div className="flex items-center gap-1">
-                                                <span className="w-4 h-4 rounded bg-red-100 border border-red-300"></span>
-                                                <span className="text-gray-600">Đã có lịch</span>
-                                            </div>
-                                            <div className="flex items-center gap-1">
-                                                <span className="w-4 h-4 rounded bg-gray-200 border border-gray-300"></span>
-                                                <span className="text-gray-600">Đã qua</span>
-                                            </div>
-                                            <div className="flex items-center gap-1">
-                                                <span className="w-4 h-4 rounded bg-purple-600"></span>
-                                                <span className="text-gray-600">Đang chọn</span>
+                                            <div className="relative">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        const el = customDateInputRef.current;
+                                                        if (!el) return;
+                                                        if (typeof el.showPicker === 'function') {
+                                                            el.showPicker();
+                                                        } else {
+                                                            el.click();
+                                                        }
+                                                    }}
+                                                    className="inline-flex items-center gap-1 text-xs font-semibold text-teal-600 hover:text-teal-700 cursor-pointer"
+                                                >
+                                                    <CalendarDays className="w-3.5 h-3.5" />
+                                                    <span>{t('appt_other_date')}</span>
+                                                </button>
+                                                <input
+                                                    ref={customDateInputRef}
+                                                    type="date"
+                                                    value={date}
+                                                    min={todayIso}
+                                                    onChange={(e) => { setDate(e.target.value); setTime(''); }}
+                                                    className="sr-only"
+                                                    tabIndex={-1}
+                                                    aria-label={t('appt_other_date')}
+                                                />
                                             </div>
                                         </div>
-                                        
+                                    </div>
+
+                                    <div
+                                        ref={dateStripRef}
+                                        className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+                                    >
+                                        {quickDates.map((d) => {
+                                            const isSelected = date === d.iso;
+                                            return (
+                                                <button
+                                                    key={d.iso}
+                                                    type="button"
+                                                    onClick={() => { setDate(d.iso); setTime(''); }}
+                                                    className={`shrink-0 min-w-[68px] py-2 px-2.5 rounded-2xl border text-center transition-all cursor-pointer ${
+                                                        isSelected
+                                                            ? 'bg-teal-600 text-white border-teal-600 shadow-sm'
+                                                            : 'bg-gray-50/70 text-gray-700 border-gray-200 hover:bg-teal-50/50 hover:border-teal-300'
+                                                    }`}
+                                                >
+                                                    <div className={`text-[11px] font-medium ${isSelected ? 'text-teal-100' : 'text-gray-500'}`}>
+                                                        {d.weekday}
+                                                    </div>
+                                                    <div className="text-base font-bold leading-tight mt-0.5">{d.dayNum}</div>
+                                                    <div className={`text-[10px] ${isSelected ? 'text-teal-100' : 'text-gray-400'}`}>
+                                                        {d.monthLabel}
+                                                    </div>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+
+                                {/* Available Time Slots grouped by Morning / Afternoon / Evening */}
+                                {date && (
+                                    <div className="pt-1">
+                                        <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                                            <label className="text-xs font-semibold text-gray-700 inline-flex items-center gap-1.5">
+                                                <Clock className="w-4 h-4 text-teal-600" />
+                                                <span>{t('appt_select_time')}</span>
+                                                {time && (
+                                                    <span className="ml-1 px-2 py-0.5 rounded-full bg-teal-600 text-white font-semibold text-[11px]">
+                                                        {time}
+                                                    </span>
+                                                )}
+                                                {dentistDayData && (
+                                                    <span className="text-xs font-normal text-gray-500 ml-1">
+                                                        ({dentistDayData.totalAppointments} {t('appt_appointments_count')})
+                                                    </span>
+                                                )}
+                                            </label>
+
+                                            {/* Legend */}
+                                            <div className="flex flex-wrap gap-3 text-[11px]">
+                                                <span className="inline-flex items-center gap-1 text-gray-600">
+                                                    <span className="w-2.5 h-2.5 rounded-sm bg-white border border-teal-300" />
+                                                    {t('appt_legend_available')}
+                                                </span>
+                                                <span className="inline-flex items-center gap-1 text-gray-600">
+                                                    <span className="w-2.5 h-2.5 rounded-sm bg-red-100 border border-red-300" />
+                                                    {t('appt_legend_booked')}
+                                                </span>
+                                                <span className="inline-flex items-center gap-1 text-gray-600">
+                                                    <span className="w-2.5 h-2.5 rounded-sm bg-gray-200 border border-gray-300" />
+                                                    {t('appt_legend_past')}
+                                                </span>
+                                            </div>
+                                        </div>
+
                                         {loadingSlots ? (
-                                            <div className="flex items-center justify-center py-4">
-                                                <svg className="animate-spin h-6 w-6 text-purple-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                            <div className="flex items-center justify-center py-6 rounded-2xl border border-gray-200 bg-gray-50/70">
+                                                <svg className="animate-spin h-5 w-5 text-teal-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                                                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                                                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                                                 </svg>
-                                                <span className="ml-2 text-gray-600">Đang tải lịch...</span>
+                                                <span className="ml-2 text-sm text-gray-600">{t('appt_loading_slots')}</span>
                                             </div>
-                                        ) : (availableSlots.length > 0 || bookedSlots.length > 0 || pastSlots.length > 0) ? (
-                                            <div className="grid grid-cols-4 md:grid-cols-6 gap-2 max-h-48 overflow-y-auto p-2 border border-purple-200 rounded-xl bg-purple-50/30">
-                                                {/* Past slots - disabled and grayed out */}
-                                                {pastSlots.map((slot) => (
-                                                    <div
-                                                        key={`past-${slot}`}
-                                                        className="p-2 rounded-lg text-sm font-medium bg-gray-200 text-gray-400 border border-gray-300 cursor-not-allowed line-through text-center"
-                                                        title="Khung giờ đã qua"
-                                                    >
-                                                        {slot}
-                                                    </div>
-                                                ))}
-                                                
-                                                {/* Generate slots in order from 8:00 to 20:00 */}
+                                        ) : availableSlots.length > 0 || bookedSlots.length > 0 ? (
+                                            <div className="p-3 border border-gray-200/80 rounded-2xl bg-gray-50/60 space-y-3">
                                                 {(() => {
-                                                    const allSlots: { time: string; status: 'available' | 'booked' | 'past' }[] = [];
+                                                    const allSlots: { time: string; hour: number; status: 'available' | 'booked' | 'past' }[] = [];
                                                     for (let hour = WORK_START_HOUR; hour < WORK_END_HOUR; hour++) {
                                                         for (let minute = 0; minute < 60; minute += SLOT_INTERVAL_MINUTES) {
                                                             const slotTime = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
                                                             if (pastSlots.includes(slotTime)) {
-                                                                allSlots.push({ time: slotTime, status: 'past' });
+                                                                allSlots.push({ time: slotTime, hour, status: 'past' });
                                                             } else if (bookedSlots.includes(slotTime)) {
-                                                                allSlots.push({ time: slotTime, status: 'booked' });
+                                                                allSlots.push({ time: slotTime, hour, status: 'booked' });
                                                             } else if (availableSlots.includes(slotTime)) {
-                                                                allSlots.push({ time: slotTime, status: 'available' });
+                                                                allSlots.push({ time: slotTime, hour, status: 'available' });
                                                             }
                                                         }
                                                     }
-                                                    return allSlots.map((slot) => {
-                                                        if (slot.status === 'past') {
-                                                            return (
-                                                                <div
-                                                                    key={`slot-${slot.time}`}
-                                                                    className="p-2 rounded-lg text-sm font-medium bg-gray-200 text-gray-400 border border-gray-300 cursor-not-allowed line-through text-center"
-                                                                    title="Khung giờ đã qua"
-                                                                >
-                                                                    {slot.time}
-                                                                </div>
-                                                            );
-                                                        }
-                                                        if (slot.status === 'booked') {
-                                                            return (
-                                                                <div
-                                                                    key={`slot-${slot.time}`}
-                                                                    className="p-2 rounded-lg text-sm font-medium bg-red-100 text-red-400 border border-red-300 cursor-not-allowed text-center relative"
-                                                                    title="Nha sĩ đã có lịch hẹn"
-                                                                >
-                                                                    {slot.time}
-                                                                    <svg className="w-3 h-3 absolute top-1 right-1 text-red-500" fill="currentColor" viewBox="0 0 20 20">
-                                                                        <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
-                                                                    </svg>
-                                                                </div>
-                                                            );
-                                                        }
-                                                        // Available slot
-                                                        return (
-                                                            <motion.button
-                                                                key={`slot-${slot.time}`}
-                                                                type="button"
-                                                                whileHover={{ scale: 1.05 }}
-                                                                whileTap={{ scale: 0.95 }}
-                                                                onClick={() => setTime(slot.time)}
-                                                                className={`p-2 rounded-lg text-sm font-medium transition-all duration-200 ${
-                                                                    time === slot.time
-                                                                        ? 'bg-purple-600 text-white shadow-md'
-                                                                        : 'bg-white text-purple-700 border border-purple-300 hover:bg-purple-100'
-                                                                }`}
-                                                            >
-                                                                {slot.time}
-                                                            </motion.button>
-                                                        );
-                                                    });
+
+                                                    const groups = [
+                                                        { key: 'morning' as const, label: t('appt_morning'), range: '08:00 - 11:30', icon: <Sun className="w-3.5 h-3.5 text-amber-500" />, items: allSlots.filter(s => s.hour < 12) },
+                                                        { key: 'afternoon' as const, label: t('appt_afternoon'), range: '12:00 - 17:30', icon: <Sunset className="w-3.5 h-3.5 text-orange-500" />, items: allSlots.filter(s => s.hour >= 12 && s.hour < 18) },
+                                                        { key: 'evening' as const, label: t('appt_evening'), range: '18:00 - 19:30', icon: <Moon className="w-3.5 h-3.5 text-indigo-500" />, items: allSlots.filter(s => s.hour >= 18) },
+                                                    ];
+
+                                                    const currentGroup = groups.find(g => g.key === timePeriod) || groups[0];
+
+                                                    return (
+                                                        <>
+                                                            <div className="grid grid-cols-3 gap-1.5 bg-gray-200/60 p-1 rounded-xl">
+                                                                {groups.map((g) => {
+                                                                    const availCount = g.items.filter(s => s.status === 'available').length;
+                                                                    const isActive = timePeriod === g.key;
+                                                                    return (
+                                                                        <button
+                                                                            key={g.key}
+                                                                            type="button"
+                                                                            onClick={() => setTimePeriod(g.key)}
+                                                                            className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                                                                                isActive
+                                                                                    ? 'bg-white text-gray-900 shadow-sm'
+                                                                                    : 'text-gray-500 hover:text-gray-800'
+                                                                            }`}
+                                                                        >
+                                                                            {g.icon}
+                                                                            <span>{g.label}</span>
+                                                                            <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${
+                                                                                availCount > 0 ? 'bg-teal-50 text-teal-700' : 'bg-gray-100 text-gray-400'
+                                                                            }`}>
+                                                                                {availCount}
+                                                                            </span>
+                                                                        </button>
+                                                                    );
+                                                                })}
+                                                            </div>
+
+                                                            <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
+                                                                {currentGroup.items.map((slot) => {
+                                                                    if (slot.status === 'past') {
+                                                                        return (
+                                                                            <div
+                                                                                key={`slot-${slot.time}`}
+                                                                                className="py-2 px-1 rounded-xl text-xs font-medium bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed line-through text-center"
+                                                                                title={t('appt_past_title')}
+                                                                            >
+                                                                                {slot.time}
+                                                                            </div>
+                                                                        );
+                                                                    }
+                                                                    if (slot.status === 'booked') {
+                                                                        return (
+                                                                            <div
+                                                                                key={`slot-${slot.time}`}
+                                                                                className="py-2 px-1 rounded-xl text-xs font-medium bg-red-50 text-red-400 border border-red-200 cursor-not-allowed text-center"
+                                                                                title={t('appt_booked_title')}
+                                                                            >
+                                                                                {slot.time}
+                                                                            </div>
+                                                                        );
+                                                                    }
+                                                                    return (
+                                                                        <motion.button
+                                                                            key={`slot-${slot.time}`}
+                                                                            type="button"
+                                                                            whileHover={{ scale: 1.03 }}
+                                                                            whileTap={{ scale: 0.96 }}
+                                                                            onClick={() => setTime(slot.time)}
+                                                                            className={`py-2 px-1 rounded-xl text-xs font-semibold transition-all duration-150 cursor-pointer ${
+                                                                                time === slot.time
+                                                                                    ? 'bg-teal-600 text-white shadow-sm'
+                                                                                    : 'bg-white text-gray-700 border border-gray-200 hover:border-teal-400 hover:text-teal-700 hover:bg-teal-50/50'
+                                                                            }`}
+                                                                        >
+                                                                            {slot.time}
+                                                                        </motion.button>
+                                                                    );
+                                                                })}
+                                                            </div>
+                                                        </>
+                                                    );
                                                 })()}
                                             </div>
+                                        ) : pastSlots.length > 0 ? (
+                                            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-4 rounded-2xl border border-gray-200 bg-gray-50/80 text-center sm:text-left">
+                                                <div>
+                                                    <p className="text-sm font-semibold text-gray-800">{t('appt_after_hours_title')}</p>
+                                                    <p className="text-xs text-gray-500 mt-0.5">{t('appt_after_hours_desc')}</p>
+                                                </div>
+                                                {quickDates[1] && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => { setDate(quickDates[1].iso); setTime(''); }}
+                                                        className="shrink-0 px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+                                                    >
+                                                        {t('appt_pick_tomorrow')} ({quickDates[1].dayNum}/{quickDates[1].iso.slice(5, 7)})
+                                                    </button>
+                                                )}
+                                            </div>
                                         ) : (
-                                            <div className="text-center py-4 text-orange-600 bg-orange-50 rounded-xl border border-orange-200">
-                                                <svg className="w-8 h-8 mx-auto mb-2 text-orange-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                                                </svg>
-                                                Nha sĩ đã kín lịch trong ngày này. Vui lòng chọn ngày khác.
+                                            <div className="text-center py-4 text-sm text-orange-600 bg-orange-50 rounded-2xl border border-orange-200">
+                                                {t('appt_fully_booked')}
                                             </div>
                                         )}
 
                                         {/* Show dentist's booked appointments for reference */}
                                         {dentistDayData && dentistDayData.appointments.length > 0 && (
                                             <div className="mt-3 p-3 bg-gray-50 rounded-xl border border-gray-200">
-                                                <p className="text-sm text-gray-600 font-medium mb-2">Chi tiết lịch đã đặt của nha sĩ:</p>
-                                                <div className="flex flex-wrap gap-2">
+                                                <p className="text-xs text-gray-600 font-semibold mb-2">{t('appt_dentist_booked_details')}</p>
+                                                <div className="flex flex-wrap gap-1.5">
                                                     {dentistDayData.appointments.map((apt) => {
                                                         const startTime = new Date(apt.scheduledTime);
                                                         const endTime = new Date(apt.endTime);
@@ -1011,7 +1239,7 @@ const AppointmentModal: React.FC<AppointmentModalProps> = ({
                                                         return (
                                                             <span
                                                                 key={apt.id}
-                                                                className="px-2 py-1 text-xs bg-red-100 text-red-700 rounded-lg"
+                                                                className="px-2 py-0.5 text-xs font-medium bg-red-50 border border-red-200 text-red-700 rounded-md"
                                                             >
                                                                 {startStr} - {endStr}
                                                             </span>
@@ -1023,27 +1251,31 @@ const AppointmentModal: React.FC<AppointmentModalProps> = ({
                                     </div>
                                 )}
 
-                                {/* Hint when date or dentist not selected */}
-                                {(!date || dentistId === '') && (
-                                    <div className="mt-4 p-3 bg-blue-50 rounded-xl border border-blue-200 text-blue-700 text-sm">
-                                        <svg className="w-5 h-5 inline-block mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                                        </svg>
-                                        Vui lòng chọn ngày và nha sĩ để xem khung giờ còn trống.
+                                {/* Hint when dentist not selected yet */}
+                                {dentistId === '' && (
+                                    <div className="p-2.5 bg-teal-50/70 rounded-xl border border-teal-100 text-teal-700 text-xs flex items-center gap-2">
+                                        <Info className="w-4 h-4 shrink-0 text-teal-600" />
+                                        <span>{t('appt_select_dentist_hint')}</span>
                                     </div>
                                 )}
 
-                                {/* {feedback && <div className={`p-3 rounded-md ${feedback.type === 'success' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>{feedback.message}</div>} */}
-
-                                <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} type="submit" className="w-full mt-10 bg-purple-600 text-white font-semibold py-3 rounded-md transition duration-300 hover:bg-purple-700" disabled={loading}>
-                                    {loading ? 'Đang gửi...' : 'Gửi yêu cầu hẹn'}
+                                <motion.button
+                                    whileHover={{ scale: 1.01 }}
+                                    whileTap={{ scale: 0.99 }}
+                                    type="submit"
+                                    className="w-full bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold py-3.5 rounded-xl shadow-sm transition-colors cursor-pointer disabled:opacity-60"
+                                    disabled={loading}
+                                >
+                                    {loading ? t('appt_sending') : t('appt_submit_book')}
                                 </motion.button>
                             </motion.form>
                         )}
                     </AnimatePresence>
+                    </div>
                 </motion.div>
             </motion.div>
-        </AnimatePresence>
+        </AnimatePresence>,
+        document.body
     );
 };
 

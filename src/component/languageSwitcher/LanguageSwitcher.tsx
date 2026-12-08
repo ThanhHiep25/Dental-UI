@@ -26,36 +26,42 @@ const LanguageSwitcher = () => {
   // The correct state will be applied on the client after useEffect.
   if (!hasMounted) {
     return (
-      <div className="flex gap-2">
-        <button
-          className={`text-sm font-bold p-1 rounded-md bg-blue-500 text-white`}
-        >
+      <div className="inline-flex items-center bg-gray-100 p-1 rounded-full border border-gray-200/70">
+        <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-white text-gray-800 shadow-sm">
           VI
-        </button>
-        <button
-          className={`text-sm font-bold p-1 rounded-md bg-gray-200 text-gray-800`}
-        >
+        </span>
+        <span className="text-xs font-semibold px-2.5 py-1 rounded-full text-gray-500">
           EN
-        </button>
+        </span>
       </div>
     );
   }
 
   // Once mounted on the client, render based on the actual language.
   return (
-    <div className="flex items-center justify-center gap-2">
+    <div className="inline-flex items-center bg-gray-100 p-1 rounded-full border border-gray-200/70">
       <button
+        type="button"
         onClick={() => changeLanguage('vi')}
-        className={`text-[14px] font-bold w-14 h-8 flex items-center justify-center gap-1 rounded-full ${i18n.language === 'vi' ? 'bg-blue-500 text-white' : 'bg-gray-200 text-gray-800'}`}
+        className={`text-xs font-semibold px-2.5 py-1 flex items-center justify-center gap-1.5 rounded-full transition-all duration-200 cursor-pointer ${
+          i18n.language === 'vi'
+            ? 'bg-white text-gray-900 shadow-sm'
+            : 'text-gray-500 hover:text-gray-800'
+        }`}
       >
-        <Image src="/LOGO/viet-nam.png" alt="vi" width={16} height={16} />
+        <Image src="/LOGO/viet-nam.png" alt="vi" width={14} height={14} className="rounded-full object-cover" />
         VI
       </button>
       <button
+        type="button"
         onClick={() => changeLanguage('en')}
-        className={`text-[14px] font-bold w-14 h-8 flex items-center justify-center gap-1 rounded-full ${i18n.language === 'en' ? 'bg-blue-500 text-white' : 'bg-gray-200 text-gray-800'}`}
+        className={`text-xs font-semibold px-2.5 py-1 flex items-center justify-center gap-1.5 rounded-full transition-all duration-200 cursor-pointer ${
+          i18n.language === 'en'
+            ? 'bg-white text-gray-900 shadow-sm'
+            : 'text-gray-500 hover:text-gray-800'
+        }`}
       >
-         <Image src="/LOGO/united-states-of-america.png" alt="vi" width={16} height={16} />
+        <Image src="/LOGO/united-states-of-america.png" alt="en" width={14} height={14} className="rounded-full object-cover" />
         EN
       </button>
     </div>

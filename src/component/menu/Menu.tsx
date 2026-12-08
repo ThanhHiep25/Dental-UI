@@ -8,7 +8,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from "react-i18next";
 import LanguageSwitcher from "../languageSwitcher/LanguageSwitcher";
 import AuthModal from "../auth/AuthForms";
-import { CircleUser, LogOut, Settings2, Gift, Home, Grid, Phone, Info, Tag } from "lucide-react";
+import { CircleUser, LogOut, Calendar, Home, Grid, Phone, Info, Tag, ChevronDown, ArrowUpRight } from "lucide-react";
 import { AuthAPI, clearAuthTokens } from '../../services/auth';
 
 
@@ -51,7 +51,6 @@ const menuItems = [
     ],
   },
   { labelKey: "Contact", path: "/pages/contact" },
-  { labelKey: "Special Offers", path: "" },
 ];
 
 
@@ -62,12 +61,20 @@ const Menu: React.FC = () => {
   const [role, setRole] = useState<string | null>(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showProfileDropdown, setShowProfileDropdown] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
 
   const router = useRouter();
   const pathname = usePathname();
   const dropdownTimerRef = useRef<number | null>(null);
   const profileDropdownTimerRef = useRef<number | null>(null);
   const { t } = useTranslation();
+
+  useEffect(() => {
+    const onScroll = () => setIsScrolled(window.scrollY > 12);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   useEffect(() => {
     try {
@@ -93,7 +100,7 @@ const Menu: React.FC = () => {
           const stored = e.newValue;
           if (stored) {
             const parsed = JSON.parse(stored);
-            setUser({ name: parsed.username || parsed.name || '', avatarUrl: parsed.avatarUrl || '/penguin.png' });
+            setUser({ name: parsed.username || parsed.name || '', avatarUrl: parsed.avatar_url || parsed.avatarUrl || '/images/default-avatar.jpg' });
             setRole(parsed.role || null);
             setIsLoggedIn(true);
           } else {
@@ -187,7 +194,6 @@ const Menu: React.FC = () => {
       case 'Services': return <Grid size={18} />;
       case 'Pricing': return <Tag size={18} />;
       case 'Contact': return <Phone size={18} />;
-      case 'Special Offers': return <Gift size={18} />;
       default: return <Grid size={18} />;
     }
   };
@@ -223,121 +229,201 @@ const Menu: React.FC = () => {
   }, []);
 
   return (
-      <div className="h-20 flex justify-between  md:gap-60 items-center p-3 sticky top-0 z-50 text-gray-600 bg-white backdrop-blur-md shadow-lg">
-        <div className="flex items-center gap-2 justify-center ml-3 cursor-pointer">
-          <Link href="/">
-            <div className="flex items-center gap-2 justify-center">
-              <Image src="/LOGO/tooth.png" width={30} height={20} alt="logo" priority />
-              <h1 className="text-xl font-bold text-gray-600">HoangBinh Dental</h1>
+      <header
+        className={`sticky top-0 z-50 w-full transition-all duration-300 text-gray-700 ${
+          isScrolled
+            ? 'bg-white/95 backdrop-blur-xl border-b border-gray-200/80 shadow-[0_4px_24px_-6px_rgba(15,23,42,0.08)]'
+            : 'bg-white/80 backdrop-blur-md border-b border-gray-100/80'
+        }`}
+      >
+        <div className="max-w-7xl mx-auto h-16 sm:h-[72px] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+          <Link href="/" className="flex items-center gap-2.5 shrink-0 group">
+            <div className="w-9 h-9 rounded-xl bg-teal-50 border border-teal-100 flex items-center justify-center transition-transform duration-200 group-hover:scale-105">
+              <Image src="/LOGO/tooth.png" width={24} height={24} alt="HoangBinh Dental logo" priority />
             </div>
+            <span className="text-lg font-bold tracking-tight text-gray-900 whitespace-nowrap">
+              HoangBinh <span className="text-teal-600">Dental</span>
+            </span>
           </Link>
-        </div>
 
-        <div className="hidden lg:flex items-center justify-center gap-4 mr-10 w-[]">
-          {menuItems.map((item, i) => {
-              const isActive = !!pathname && (item.path === '/' ? pathname === '/' : pathname.startsWith(item.path));
-              return (
-                <div key={item.labelKey} className="relative group" onMouseEnter={() => handleMouseEnter(item.labelKey)} onMouseLeave={handleMouseLeave}>
-                  <Link href={item.path} className="h-full" aria-current={isActive ? 'page' : undefined}>
-                    <motion.div
-                      variants={{ hidden: { opacity: 0, x: '100%' }, animate: { opacity: 1, x: 0 }, hover: { scale: 1.03 }, tap: { scale: 0.98 } }}
-                      className={`h-full font-bold text-[14px] px-4 py-1 rounded-lg relative overflow-hidden transition-colors duration-200 ${isActive ? 'text-purple-600' : 'text-gray-600 group-hover:text-purple-600'}`}
-                      initial="hidden"
-                      animate="animate"
-                      whileHover="hover"
-                      whileTap="tap"
-                      custom={i}
-                    >
-                        {item.labelKey === 'Special Offers' ? (
-                          <div className="inline-flex items-center gap-2 px-4 py-1 rounded-full text-sm font-semibold bg-gradient-to-r from-pink-500 to-indigo-600 text-white shadow-md transform transition duration-200 hover:scale-105">
-                            <Gift size={16} />
-                            <span className="relative z-10 select-none">{t(item.labelKey)}</span>
-                          </div>
-                        ) : (
-                          <>
-                            <span className="relative z-10 select-none">{t(item.labelKey)}</span>
-                            <span className={`absolute left-0 bottom-0 h-0.5 bg-purple-600 transition-all duration-200 ${isActive ? 'w-full' : 'w-0 group-hover:w-full'}`} />
-                          </>
+          {/* Mobile top-right: LanguageSwitcher */}
+          <div className="flex lg:hidden items-center gap-2">
+            <LanguageSwitcher />
+          </div>
+
+          {/* Center: Modern floating pill dock with layoutId active indicator */}
+          <nav
+            className="hidden lg:flex items-center gap-0.5 bg-gray-100/80 border border-gray-200/60 p-1 rounded-full"
+            aria-label="Main navigation"
+          >
+            {menuItems.map((item) => {
+                const isActive = !!pathname && (item.path === '/' ? pathname === '/' : pathname.startsWith(item.path));
+                const hasSubmenu = Boolean(item.submenuItems?.length);
+                const isDropdownOpen = activeDropdown === item.labelKey;
+
+                return (
+                  <div
+                    key={item.labelKey}
+                    className="relative group"
+                    onMouseEnter={() => hasSubmenu && handleMouseEnter(item.labelKey)}
+                    onMouseLeave={() => hasSubmenu && handleMouseLeave()}
+                  >
+                    <Link href={item.path} aria-current={isActive ? 'page' : undefined} className="relative block">
+                      {isActive && (
+                        <motion.span
+                          layoutId="desktop-nav-active-pill"
+                          transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                          className="absolute inset-0 bg-white rounded-full shadow-sm border border-gray-200/60"
+                        />
+                      )}
+                      <span
+                        className={`relative z-10 flex items-center gap-1 whitespace-nowrap font-medium text-[13.5px] px-4 py-1.5 rounded-full transition-colors duration-200 ${
+                          isActive
+                            ? 'text-gray-950 font-semibold'
+                            : 'text-gray-600 hover:text-gray-950'
+                        }`}
+                      >
+                        <span className="select-none">{t(item.labelKey)}</span>
+                        {hasSubmenu && (
+                          <ChevronDown
+                            size={14}
+                            className={`transition-transform duration-200 ${
+                              isDropdownOpen ? 'rotate-180 text-teal-600' : 'text-gray-400 group-hover:text-gray-700'
+                            }`}
+                          />
                         )}
-                    </motion.div>
-                  </Link>
+                      </span>
+                    </Link>
 
-                  {item.submenuItems && activeDropdown === item.labelKey && (
-                      <motion.div className="absolute top-full left-0 mt-2 bg-white shadow-lg rounded-md p-2 w-70 z-50 flex flex-col items-start" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.2 }}>
-                        {item.submenuItems.map((subItem) => (
-                            <Link href={subItem.path} key={subItem.labelKey} className="w-full">
-                              <div className="w-full text-left py-4 px-4 hover:bg-gray-100 hover:border-b-2 hover:border-b-purple-500 rounded-md transition-colors duration-200 cursor-pointer">{t(subItem.labelKey)}</div>
-                            </Link>
-                        ))}
-                      </motion.div>
-                  )}
-                </div>
-              );
-          })}
-
-          <div className="flex items-center gap-4">
-            {isLoggedIn ? (
-                <div className="relative" onMouseEnter={handleMouseEnterProfile} onMouseLeave={handleMouseLeaveProfile}>
-                  <button className="flex items-center gap-2 cursor-pointer">
-                    <motion.img src={user?.avatarUrl || '/images/default-avatar.jpg'} alt="User Avatar" className="rounded-full w-10 h-10 border-2 border-purple-500" />
-                  </button>
-                  <AnimatePresence>
-                    {showProfileDropdown && (
+                    <AnimatePresence>
+                      {item.submenuItems && isDropdownOpen && (
                         <motion.div
-                            className="absolute top-full left-0 mt-2 bg-white shadow-lg rounded-md p-2 w-60 z-50 flex flex-col items-start"
-                            initial={{ opacity: 0, y: -10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -10 }}
-                            transition={{ duration: 0.1 }}
+                          className="absolute top-full left-1/2 -translate-x-1/2 mt-3 bg-white/95 backdrop-blur-xl border border-gray-200/80 shadow-[0_20px_40px_-15px_rgba(15,23,42,0.14)] rounded-2xl p-2 w-80 z-50 flex flex-col"
+                          initial={{ opacity: 0, y: 6, scale: 0.97 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: 6, scale: 0.97 }}
+                          transition={{ duration: 0.16, ease: 'easeOut' }}
                         >
-                          <div className="w-full py-2 px-4 text-sm font-semibold text-gray-800">
-                            {user?.name || "User"}
-                          </div>
-                          <div className="w-full h-px bg-gray-200 my-1" />
-                          <button onClick={() => { router.push('/pages/profile'); setShowProfileDropdown(false); }} className="w-full flex items-center text-left text-sm text-gray-600 py-2 px-4 hover:bg-gray-100 rounded-md transition-colors duration-200">
-                            <CircleUser className="mr-2 text-gray-400" /> {t('profile') || 'Profile'}
-                          </button>
-                          <div className="w-full h-px bg-gray-200 my-1" />
-                          {/* <button onClick={() => { router.push('/settings'); setShowProfileDropdown(false); }} className="w-full flex items-center text-left text-sm text-gray-600 py-2 px-4 hover:bg-gray-100 rounded-md transition-colors duration-200">
-                            <Settings2 className="mr-2 text-gray-400" /> {t('settings') || 'Settings'}
-                          </button> */}
-                          <div className="w-full h-px bg-gray-200 my-1" />
-                          {role === 'DENTIST' && (
-                            <button onClick={() => { router.push('/pages/dentist/appointments'); setShowProfileDropdown(false); }} className="w-full flex items-center text-left text-sm text-gray-600 py-2 px-4 hover:bg-gray-100 rounded-md transition-colors duration-200">
-                              {/* simple icon could be added here */}
-                              {t('my_appointments') || 'My Appointments'}
-                            </button>
-                          )}
-                          <button onClick={handleLogout} className="w-full flex items-center text-left text-sm text-gray-600 py-2 px-4 hover:bg-gray-100 rounded-md transition-colors duration-200">
-                            <LogOut className="mr-2 text-gray-400" /> {t('logout') || 'Logout'}
-                          </button>
+                          <Link
+                            href={item.path}
+                            onClick={() => setActiveDropdown(null)}
+                            className="flex items-center justify-between px-3 py-2 mb-1 text-xs font-semibold uppercase tracking-wider text-teal-600 hover:bg-teal-50/60 rounded-xl transition-colors"
+                          >
+                            <span>{t(item.labelKey)}</span>
+                            <ArrowUpRight size={14} />
+                          </Link>
+                          <div className="h-px bg-gray-100 mb-1" />
+                          {item.submenuItems.map((subItem) => {
+                            const isSubActive = pathname === subItem.path;
+                            return (
+                              <Link href={subItem.path} key={subItem.labelKey} className="w-full" onClick={() => setActiveDropdown(null)}>
+                                <div
+                                  className={`group/item w-full flex items-center justify-between text-left py-2 px-3 text-[13.5px] font-medium rounded-xl transition-colors duration-150 cursor-pointer ${
+                                    isSubActive
+                                      ? 'bg-teal-50 text-teal-700 font-semibold'
+                                      : 'text-gray-700 hover:bg-gray-50 hover:text-gray-950'
+                                  }`}
+                                >
+                                  <span>{t(subItem.labelKey)}</span>
+                                  <span
+                                    className={`w-1.5 h-1.5 rounded-full transition-opacity ${
+                                      isSubActive ? 'bg-teal-600 opacity-100' : 'bg-teal-400 opacity-0 group-hover/item:opacity-100'
+                                    }`}
+                                  />
+                                </div>
+                              </Link>
+                            );
+                          })}
                         </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                );
+              })}
+          </nav>
+
+          {/* Right: Auth, LanguageSwitcher */}
+          <div className="hidden lg:flex items-center gap-2.5 shrink-0">
+            {isLoggedIn ? (
+              <div className="relative" onMouseEnter={handleMouseEnterProfile} onMouseLeave={handleMouseLeaveProfile}>
+                <button
+                  className="flex items-center gap-2 cursor-pointer rounded-full p-1 pr-2.5 bg-gray-100/80 hover:bg-gray-200/70 border border-gray-200/60 transition-all"
+                  aria-label={t('profile') || 'Profile'}
+                >
+                  <motion.img
+                    src={user?.avatarUrl || '/images/default-avatar.jpg'}
+                    alt="User Avatar"
+                    className="rounded-full w-7 h-7 object-cover border border-teal-500"
+                  />
+                  <span className="text-xs font-semibold text-gray-800 max-w-[90px] truncate">
+                    {user?.name || t('profile') || 'User'}
+                  </span>
+                  <ChevronDown size={13} className={`text-gray-500 transition-transform duration-200 ${showProfileDropdown ? 'rotate-180' : ''}`} />
+                </button>
+                <AnimatePresence>
+                  {showProfileDropdown && (
+                    <motion.div
+                      className="absolute top-full right-0 mt-2 bg-white/95 backdrop-blur-xl border border-gray-200/80 shadow-[0_20px_40px_-15px_rgba(15,23,42,0.14)] rounded-2xl p-1.5 w-56 z-50 flex flex-col"
+                      initial={{ opacity: 0, y: 6, scale: 0.97 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 6, scale: 0.97 }}
+                      transition={{ duration: 0.14 }}
+                    >
+                      <div className="w-full py-2 px-3 text-sm font-semibold text-gray-900 truncate">
+                        {user?.name || "User"}
+                      </div>
+                      <div className="w-full h-px bg-gray-100 my-1" />
+                      <button
+                        onClick={() => { router.push('/pages/profile'); setShowProfileDropdown(false); }}
+                        className="w-full flex items-center text-left text-sm text-gray-700 py-2 px-3 hover:bg-gray-100/80 rounded-xl transition-colors duration-150 cursor-pointer"
+                      >
+                        <CircleUser size={16} className="mr-2.5 text-gray-400" /> {t('profile') || 'Profile'}
+                      </button>
+                      {role === 'DENTIST' && (
+                        <button
+                          onClick={() => { router.push('/pages/dentist/appointments'); setShowProfileDropdown(false); }}
+                          className="w-full flex items-center text-left text-sm text-gray-700 py-2 px-3 hover:bg-gray-100/80 rounded-xl transition-colors duration-150 cursor-pointer"
+                        >
+                          <Calendar size={16} className="mr-2.5 text-gray-400" /> {t('my_appointments') || 'My Appointments'}
+                        </button>
+                      )}
+                      <div className="w-full h-px bg-gray-100 my-1" />
+                      <button
+                        onClick={handleLogout}
+                        className="w-full flex items-center text-left text-sm text-red-600 py-2 px-3 hover:bg-red-50 rounded-xl transition-colors duration-150 cursor-pointer"
+                      >
+                        <LogOut size={16} className="mr-2.5 text-red-400" /> {t('logout') || 'Logout'}
+                      </button>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
             ) : (
-                <motion.button onClick={() => setShowAuthModal(true)} whileTap={{ scale: 0.95 }} className="text-[15px] font-bold text-white py-2 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 transition-colors duration-300">
-                  {t('login')}
-                </motion.button>
+              <motion.button
+                onClick={() => setShowAuthModal(true)}
+                whileTap={{ scale: 0.96 }}
+                className="whitespace-nowrap cursor-pointer text-[13.5px] font-semibold text-white py-2 px-4 rounded-full bg-teal-600 hover:bg-teal-700 shadow-sm transition-colors duration-200"
+              >
+                {t('login')}
+              </motion.button>
             )}
 
             <LanguageSwitcher />
           </div>
         </div>
 
-        {/* Mobile: bottom navigation bar (visible on small screens) */}
+        {/* Mobile: floating bottom dock (visible on small screens) */}
         {/* Mobile bottom nav rendered into portal to avoid ancestor transform issues */}
         {portalMounted && portalContainer && createPortal(
           <div className="lg:hidden fixed bottom-0 left-0 right-0 z-50 pointer-events-none">
-            <div className="max-w-4xl mx-auto px-3">
+            <div className="max-w-md mx-auto px-3 pb-3" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 0.75rem)' }}>
               <div className="relative">
                 <motion.nav
                   initial={{ y: 80, opacity: 0 }}
                   animate={{ y: 0, opacity: 1 }}
                   exit={{ y: 80, opacity: 0 }}
-                  transition={{ type: 'spring', stiffness: 140, damping: 18 }}
-                  className="pointer-events-auto bg-white/95 backdrop-blur-sm border border-gray-100 rounded-t-2xl shadow-xl px-4 py-3"
-                  style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+                  transition={{ type: 'spring', stiffness: 160, damping: 20 }}
+                  className="pointer-events-auto bg-white/90 backdrop-blur-xl border border-gray-200/80 rounded-2xl shadow-[0_12px_32px_-8px_rgba(15,23,42,0.16)] px-3 py-2"
                   aria-label="Mobile navigation"
                 >
                   <div className="flex items-center justify-between">
@@ -358,7 +444,7 @@ const Menu: React.FC = () => {
                               aria-label={isLoggedIn ? t('profile') : t('login')}
                             >
                               {isLoggedIn ? (
-                                <Image src={user?.avatarUrl || '/images/default-avatar.jpg'} width={40} height={40} className="w-10 h-10 rounded-full border-2 border-purple-500" alt="avatar" />
+                                <Image src={user?.avatarUrl || '/images/default-avatar.jpg'} width={40} height={40} className="w-10 h-10 rounded-full border-2 border-teal-500" alt="avatar" />
                               ) : (
                                 <motion.div className="p-2 rounded-md text-gray-600">
                                   <CircleUser />
@@ -387,9 +473,9 @@ const Menu: React.FC = () => {
                                 </motion.div>
                               ) : (
                                 <motion.div
-                                  animate={isActive ? { y: -6, color: '#7C3AED' } : { y: 0 }}
+                                  animate={isActive ? { y: -6, color: '#0D9488' } : { y: 0 }}
                                   transition={{ type: 'spring', stiffness: 200 }}
-                                  className={`p-2 rounded-md ${isActive ? 'text-purple-600' : 'text-gray-600'}`}
+                                  className={`p-2 rounded-md ${isActive ? 'text-teal-600' : 'text-gray-600'}`}
                                 >
                                   {getIcon(mi.labelKey)}
                                 </motion.div>
@@ -473,7 +559,7 @@ const Menu: React.FC = () => {
         {/* overlay hamburger menu removed — mobile uses bottom bar */}
 
         <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} onSuccess={handleAuthSuccess} />
-      </div>
+      </header>
   );
 };
 

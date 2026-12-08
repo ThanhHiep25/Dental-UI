@@ -719,72 +719,96 @@ const ChatPopup: React.FC<ChatPopupProps> = ({ onClose }) => {
 
   return (
     <motion.div
-      className="fixed bottom-30 right-8 z-50 w-80 md:w-96 max-h-[70vh] bg-white rounded-3xl shadow-2xl flex flex-col overflow-hidden"
+      className="fixed bottom-24 lg:bottom-22 right-4 lg:right-6 z-40 w-[calc(100vw-2rem)] sm:w-96 h-[72vh] max-h-[600px] bg-white rounded-3xl border border-gray-200/80 shadow-[0_24px_48px_-12px_rgba(15,23,42,0.22)] flex flex-col overflow-hidden"
       variants={chatVariants}
       initial="hidden"
       animate="visible"
       exit="exit"
-      style={{
-        boxShadow: "0 10px 30px rgba(0, 0, 0, 0.5)",
-        border: "1px solid rgba(255, 255, 255, 0.1)"
-      }}
     >
       {/* Chat Header */}
-      <div className="flex items-center justify-between p-4 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-t-3xl">
-        <div className="flex items-center gap-3" title='Chat bot HoangBinh Dental - Đã xác minh'>
-          <motion.img src="/LOGO/tooth.png" alt="logo tooth" className="w-8 h-8 rounded-full bg-white/90 p-1" />
-          <div className="leading-tight">
-            <div className="flex items-center gap-1">
-              <span className="font-semibold">HoangBinh Dental</span>
-              <CheckCircle size={16} className="text-emerald-300" />
-            </div>
-            <p className="text-xs text-white/80">Trợ lý đặt lịch nhanh</p>
+      <div className="flex items-center justify-between px-4 py-3.5 bg-teal-600 text-white shrink-0">
+        <div className="leading-tight" title="Chat bot HoangBinh Dental - Đã xác minh">
+          <div className="flex items-center gap-1.5">
+            <span className="font-semibold text-sm">HoangBinh Dental</span>
+            <CheckCircle size={14} className="text-teal-200" />
           </div>
+          <p className="text-xs text-teal-100 mt-0.5">Trợ lý đặt lịch nhanh</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1">
           <button
+            type="button"
             onClick={clearHistory}
-            className="text-white/80 hover:text-white/90 transition-colors p-2 rounded"
+            className="text-white/80 hover:text-white hover:bg-white/15 transition-colors p-2 rounded-xl cursor-pointer"
             aria-label="Xoá lịch sử chat"
             title="Xoá lịch sử chat"
           >
-            <Trash size={18} />
+            <Trash size={17} />
           </button>
           <button
+            type="button"
             onClick={onClose}
-            className="text-white/80 hover:text-white transition-colors p-2 rounded"
+            className="text-white/80 hover:text-white hover:bg-white/15 transition-colors p-2 rounded-xl cursor-pointer"
             aria-label="Đóng chat"
+            title="Đóng"
           >
-            <X size={20} />
+            <X size={18} />
           </button>
         </div>
       </div>
 
       {/* Chat Messages */}
-      <div className="flex-1 p-4 overflow-y-auto custom-scrollbar bg-gradient-to-bl from-purple-200 via-white to-blue-200">
+      <div className="flex-1 p-4 overflow-y-auto custom-scrollbar bg-slate-50/80 space-y-2.5">
         {messages.length === 0 ? (
-          <p className="text-gray-400 text-center py-4">Chào bạn! Chúng tôi có thể giúp gì cho bạn?</p>
+          <div className="bg-white border border-gray-200/80 rounded-2xl p-4 text-center shadow-sm my-2">
+            <p className="text-sm font-semibold text-gray-800">Xin chào!</p>
+            <p className="text-xs text-gray-500 mt-1 mb-3 leading-relaxed">
+              Tôi có thể giúp bạn tư vấn dịch vụ hoặc đặt lịch hẹn nhanh tại phòng khám.
+            </p>
+            <div className="flex flex-wrap justify-center gap-1.5">
+              {['Đặt lịch khám', 'Tư vấn bọc răng sứ', 'Bảng giá niềng răng'].map((suggestion) => (
+                <button
+                  key={suggestion}
+                  type="button"
+                  onClick={() => setInputValue(suggestion)}
+                  className="px-2.5 py-1 rounded-full bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200/70 text-xs font-medium transition-colors cursor-pointer"
+                >
+                  {suggestion}
+                </button>
+              ))}
+            </div>
+          </div>
         ) : (
           messages.map((message, index) => (
             <div
               key={index}
-              className={`mb-2 p-3 rounded-2xl max-w-[80%] shadow-sm ${message.sender === 'user' ? 'bg-yellow-300/40 backdrop-blur text-gray-700 ml-auto' : 'bg-white/80 text-gray-800 mr-auto border border-purple-200'
-                }`}
+              className={`p-3 rounded-2xl max-w-[85%] text-sm leading-relaxed shadow-sm ${
+                message.sender === 'user'
+                  ? 'bg-teal-600 text-white ml-auto rounded-br-sm'
+                  : 'bg-white text-gray-800 mr-auto border border-gray-200/80 rounded-bl-sm'
+              }`}
             >
               {message.content}
             </div>
           ))
         )}
 
+        {loadingAssist && (
+          <div className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl rounded-bl-sm bg-white border border-gray-200/80 shadow-sm">
+            <span className="w-1.5 h-1.5 rounded-full bg-teal-500 animate-bounce" style={{ animationDelay: '0ms' }} />
+            <span className="w-1.5 h-1.5 rounded-full bg-teal-500 animate-bounce" style={{ animationDelay: '150ms' }} />
+            <span className="w-1.5 h-1.5 rounded-full bg-teal-500 animate-bounce" style={{ animationDelay: '300ms' }} />
+          </div>
+        )}
+
         {/* Panel điền thông tin đặt nhanh */}
         {stage === 'fill' && selected && (
-          <div className="mt-3 p-4 md:p-5 bg-white/95 rounded-2xl text-gray-800 shadow-lg ring-1 ring-gray-200/60 backdrop-blur">
-            <p className="text-base font-semibold mb-3 text-gray-900">Điền thông tin đặt lịch</p>
+          <div className="mt-3 p-4 bg-white rounded-2xl text-gray-800 shadow-sm border border-gray-200/80">
+            <p className="text-sm font-bold mb-3 text-gray-900">Điền thông tin đặt lịch</p>
             <div className="grid grid-cols-1 gap-3">
               <div>
-                <label className="text-xs text-gray-600 mb-1 block">Họ và tên</label>
+                <label className="text-xs font-semibold text-gray-700 mb-1 block">Họ và tên</label>
                 <input
-                  className={`w-full rounded-lg border px-3 py-2 text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 transition ${fieldErrors.fullName ? 'border-red-500 focus:ring-red-500 focus:border-red-500' : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'}`}
+                  className={`w-full rounded-xl border bg-gray-50/60 px-3 py-2 text-sm placeholder:text-gray-400 focus:bg-white focus:outline-none focus:ring-2 transition ${fieldErrors.fullName ? 'border-red-500 focus:ring-red-500/20 focus:border-red-500' : 'border-gray-200 focus:ring-teal-500/20 focus:border-teal-500'}`}
                   placeholder="Nguyễn Văn A"
                   value={selected.fullName}
                   onChange={(e) => { setSelected({ ...selected, fullName: e.target.value }); setFieldErrors((p) => ({ ...p, fullName: '' })); }}
@@ -792,9 +816,9 @@ const ChatPopup: React.FC<ChatPopupProps> = ({ onClose }) => {
                 {fieldErrors.fullName && <p className="text-xs text-red-600 mt-1">{fieldErrors.fullName}</p>}
               </div>
               <div>
-                <label className="text-xs text-gray-600 mb-1 block">Email</label>
+                <label className="text-xs font-semibold text-gray-700 mb-1 block">Email</label>
                 <input
-                  className={`w-full rounded-lg border px-3 py-2 text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 transition ${fieldErrors.email ? 'border-red-500 focus:ring-red-500 focus:border-red-500' : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'}`}
+                  className={`w-full rounded-xl border bg-gray-50/60 px-3 py-2 text-sm placeholder:text-gray-400 focus:bg-white focus:outline-none focus:ring-2 transition ${fieldErrors.email ? 'border-red-500 focus:ring-red-500/20 focus:border-red-500' : 'border-gray-200 focus:ring-teal-500/20 focus:border-teal-500'}`}
                   placeholder="email@domain.com"
                   value={selected.email}
                   onChange={(e) => { setSelected({ ...selected, email: e.target.value }); setFieldErrors((p) => ({ ...p, email: '' })); }}
@@ -802,9 +826,9 @@ const ChatPopup: React.FC<ChatPopupProps> = ({ onClose }) => {
                 {fieldErrors.email && <p className="text-xs text-red-600 mt-1">{fieldErrors.email}</p>}
               </div>
               <div>
-                <label className="text-xs text-gray-600 mb-1 block">Số điện thoại</label>
+                <label className="text-xs font-semibold text-gray-700 mb-1 block">Số điện thoại</label>
                 <input
-                  className={`w-full rounded-lg border px-3 py-2 text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 transition ${fieldErrors.phone ? 'border-red-500 focus:ring-red-500 focus:border-red-500' : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'}`}
+                  className={`w-full rounded-xl border bg-gray-50/60 px-3 py-2 text-sm placeholder:text-gray-400 focus:bg-white focus:outline-none focus:ring-2 transition ${fieldErrors.phone ? 'border-red-500 focus:ring-red-500/20 focus:border-red-500' : 'border-gray-200 focus:ring-teal-500/20 focus:border-teal-500'}`}
                   placeholder="09xx xxx xxx"
                   value={selected.phone}
                   onChange={(e) => { setSelected({ ...selected, phone: e.target.value }); setFieldErrors((p) => ({ ...p, phone: '' })); }}
@@ -812,10 +836,10 @@ const ChatPopup: React.FC<ChatPopupProps> = ({ onClose }) => {
                 {fieldErrors.phone && <p className="text-xs text-red-600 mt-1">{fieldErrors.phone}</p>}
               </div>
               <div>
-                <label className="text-xs text-gray-600 mb-1 block">Dịch vụ</label>
+                <label className="text-xs font-semibold text-gray-700 mb-1 block">Dịch vụ</label>
                 {Object.keys(serviceNames).length > 0 ? (
                   <select
-                    className={`w-full rounded-lg border px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 transition ${fieldErrors.serviceId ? 'border-red-500 focus:ring-red-500 focus:border-red-500' : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'}`}
+                    className={`w-full rounded-xl border bg-gray-50/60 px-3 py-2 text-sm focus:bg-white focus:outline-none focus:ring-2 transition ${fieldErrors.serviceId ? 'border-red-500 focus:ring-red-500/20 focus:border-red-500' : 'border-gray-200 focus:ring-teal-500/20 focus:border-teal-500'}`}
                     value={selected.serviceId || ''}
                     onChange={(e) => { setSelected({ ...selected, serviceId: e.target.value ? Number(e.target.value) : 0 }); setFieldErrors((p) => ({ ...p, serviceId: '' })); }}
                   >
@@ -826,7 +850,7 @@ const ChatPopup: React.FC<ChatPopupProps> = ({ onClose }) => {
                   </select>
                 ) : (
                   <input
-                    className={`w-full rounded-lg border px-3 py-2 text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 transition ${fieldErrors.serviceId ? 'border-red-500 focus:ring-red-500 focus:border-red-500' : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'}`}
+                    className={`w-full rounded-xl border bg-gray-50/60 px-3 py-2 text-sm placeholder:text-gray-400 focus:bg-white focus:outline-none focus:ring-2 transition ${fieldErrors.serviceId ? 'border-red-500 focus:ring-red-500/20 focus:border-red-500' : 'border-gray-200 focus:ring-teal-500/20 focus:border-teal-500'}`}
                     placeholder="Nhập ID dịch vụ (nếu biết)"
                     value={selected.serviceId}
                     onChange={(e) => { setSelected({ ...selected, serviceId: Number(e.target.value) || 0 }); setFieldErrors((p) => ({ ...p, serviceId: '' })); }}
@@ -836,9 +860,9 @@ const ChatPopup: React.FC<ChatPopupProps> = ({ onClose }) => {
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-xs text-gray-600 mb-1 block">Ngày</label>
+                  <label className="text-xs font-semibold text-gray-700 mb-1 block">Ngày</label>
                   <input
-                    className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 transition ${fieldErrors.date ? 'border-red-500 focus:ring-red-500 focus:border-red-500' : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'}`}
+                    className={`w-full rounded-xl border bg-gray-50/60 px-2.5 py-2 text-sm focus:bg-white focus:outline-none focus:ring-2 transition ${fieldErrors.date ? 'border-red-500 focus:ring-red-500/20 focus:border-red-500' : 'border-gray-200 focus:ring-teal-500/20 focus:border-teal-500'}`}
                     type="date"
                     value={selected.date}
                     onChange={(e) => { setSelected({ ...selected, date: e.target.value }); setFieldErrors((p) => ({ ...p, date: '' })); }}
@@ -846,9 +870,9 @@ const ChatPopup: React.FC<ChatPopupProps> = ({ onClose }) => {
                   {fieldErrors.date && <p className="text-xs text-red-600 mt-1">{fieldErrors.date}</p>}
                 </div>
                 <div>
-                  <label className="text-xs text-gray-600 mb-1 block">Giờ</label>
+                  <label className="text-xs font-semibold text-gray-700 mb-1 block">Giờ</label>
                   <input
-                    className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 transition ${fieldErrors.time ? 'border-red-500 focus:ring-red-500 focus:border-red-500' : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'}`}
+                    className={`w-full rounded-xl border bg-gray-50/60 px-2.5 py-2 text-sm focus:bg-white focus:outline-none focus:ring-2 transition ${fieldErrors.time ? 'border-red-500 focus:ring-red-500/20 focus:border-red-500' : 'border-gray-200 focus:ring-teal-500/20 focus:border-teal-500'}`}
                     type="time"
                     value={selected.time}
                     onChange={(e) => { setSelected({ ...selected, time: e.target.value }); setFieldErrors((p) => ({ ...p, time: '' })); }}
@@ -857,12 +881,12 @@ const ChatPopup: React.FC<ChatPopupProps> = ({ onClose }) => {
                 </div>
               </div>
               <div>
-                <label className="text-xs text-gray-600 mb-1 block">Chọn nha sĩ (tuỳ chọn)</label>
+                <label className="text-xs font-semibold text-gray-700 mb-1 block">Chọn nha sĩ (tuỳ chọn)</label>
                 {loadingDentists ? (
-                  <div className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 bg-gray-50">Đang tải danh sách nha sĩ...</div>
+                  <div className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-500 bg-gray-50">Đang tải danh sách nha sĩ...</div>
                 ) : (
                   <select
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+                    className="w-full rounded-xl border border-gray-200 bg-gray-50/60 px-3 py-2 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition"
                     value={selected.dentistId ?? ''}
                     onChange={(e) => setSelected({ ...selected, dentistId: e.target.value ? Number(e.target.value) : undefined })}
                   >
@@ -874,61 +898,75 @@ const ChatPopup: React.FC<ChatPopupProps> = ({ onClose }) => {
                 )}
               </div>
               <div>
-                <label className="text-xs text-gray-600 mb-1 block">Ghi chú</label>
+                <label className="text-xs font-semibold text-gray-700 mb-1 block">Ghi chú</label>
                 <textarea
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition min-h-20"
+                  className="w-full rounded-xl border border-gray-200 bg-gray-50/60 px-3 py-2 text-sm placeholder:text-gray-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition min-h-16"
                   placeholder="Mô tả thêm..."
                   value={selected.notes || ''}
                   onChange={(e) => setSelected({ ...selected, notes: e.target.value })}
                 />
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2 mt-4">
-              <button className="px-3.5 py-2.5 rounded-lg text-sm bg-gray-100 text-gray-700 hover:bg-gray-200 transition" onClick={() => { setSelected(null); setStage('idle'); setFieldErrors({}); }}>Huỷ</button>
-              <button className="px-3.5 py-2.5 rounded-lg text-sm text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 shadow focus:outline-none focus:ring-2 focus:ring-blue-500" onClick={() => {
-                // simple client validation
-                const errs: Record<string, string> = {};
-                if (!selected.fullName) errs.fullName = 'Vui lòng nhập họ tên';
-                if (!selected.email) errs.email = 'Vui lòng nhập email';
-                if (!selected.phone) errs.phone = 'Vui lòng nhập số điện thoại';
-                if (!selected.serviceId) errs.serviceId = 'Vui lòng nhập Service ID';
-                if (!selected.date) errs.date = 'Vui lòng chọn ngày';
-                if (!selected.time) errs.time = 'Vui lòng chọn giờ';
-                setFieldErrors(errs);
-                if (Object.keys(errs).length === 0) setStage('confirm');
-              }}>Tiếp tục</button>
+            <div className="flex items-center gap-2 mt-4">
+              <button
+                type="button"
+                className="flex-1 px-3.5 py-2.5 rounded-xl text-sm font-medium bg-gray-100 text-gray-700 hover:bg-gray-200 transition cursor-pointer"
+                onClick={() => { setSelected(null); setStage('idle'); setFieldErrors({}); }}
+              >
+                Huỷ
+              </button>
+              <button
+                type="button"
+                className="flex-1 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-teal-500 transition cursor-pointer"
+                onClick={() => {
+                  const errs: Record<string, string> = {};
+                  if (!selected.fullName) errs.fullName = 'Vui lòng nhập họ tên';
+                  if (!selected.email) errs.email = 'Vui lòng nhập email';
+                  if (!selected.phone) errs.phone = 'Vui lòng nhập số điện thoại';
+                  if (!selected.serviceId) errs.serviceId = 'Vui lòng chọn dịch vụ';
+                  if (!selected.date) errs.date = 'Vui lòng chọn ngày';
+                  if (!selected.time) errs.time = 'Vui lòng chọn giờ';
+                  setFieldErrors(errs);
+                  if (Object.keys(errs).length === 0) setStage('confirm');
+                }}
+              >
+                Tiếp tục
+              </button>
             </div>
           </div>
         )}
 
         {/* Panel xác nhận */}
         {stage === 'confirm' && selected && (
-          <div className="mt-3 p-3 bg-white/95 rounded-xl text-gray-700 shadow">
-            <p className="font-semibold mb-2">Xác nhận đặt lịch</p>
-            <ul className="text-sm space-y-1">
-              <li><b>Họ tên:</b> {selected.fullName}</li>
-              <li><b>Email:</b> {selected.email}</li>
-              <li><b>Điện thoại:</b> {selected.phone}</li>
+          <div className="mt-3 p-4 bg-white rounded-2xl text-gray-700 shadow-sm border border-gray-200/80">
+            <p className="text-sm font-bold text-gray-900 mb-2.5">Xác nhận đặt lịch</p>
+            <ul className="text-xs sm:text-sm space-y-1.5 text-gray-600">
+              <li><span className="font-semibold text-gray-800">Họ tên:</span> {selected.fullName}</li>
+              <li><span className="font-semibold text-gray-800">Email:</span> {selected.email}</li>
+              <li><span className="font-semibold text-gray-800">Điện thoại:</span> {selected.phone}</li>
               <li>
-                <b>Dịch vụ:</b> {serviceNames[selected.serviceId] ? (
-                  <span>{serviceNames[selected.serviceId]}</span>
-                ) : (
-                  <span>ID {selected.serviceId}</span>
-                )}
+                <span className="font-semibold text-gray-800">Dịch vụ:</span>{' '}
+                {serviceNames[selected.serviceId] ? serviceNames[selected.serviceId] : `ID ${selected.serviceId}`}
               </li>
-              <li><b>Ngày:</b> {selected.date} — <b>Giờ:</b> {selected.time}</li>
-              {selected.dentistId ? <li><b>Dentist ID:</b> {selected.dentistId}</li> : null}
-              {selected.notes ? <li><b>Ghi chú:</b> {selected.notes}</li> : null}
+              <li><span className="font-semibold text-gray-800">Ngày:</span> {selected.date} — <span className="font-semibold text-gray-800">Giờ:</span> {selected.time}</li>
+              {selected.dentistId ? <li><span className="font-semibold text-gray-800">Bác sĩ:</span> #{selected.dentistId}</li> : null}
+              {selected.notes ? <li><span className="font-semibold text-gray-800">Ghi chú:</span> {selected.notes}</li> : null}
             </ul>
-            {bookError && <p className="text-sm text-red-600 mt-2">{bookError}</p>}
-            <div className="flex gap-2 mt-3">
-              <button className="px-3 py-2 bg-gray-200 rounded" onClick={() => setStage('fill')}>Quay lại</button>
+            {bookError && <p className="text-xs text-red-600 mt-2.5 p-2 rounded-lg bg-red-50 border border-red-100">{bookError}</p>}
+            <div className="flex gap-2 mt-4">
               <button
-                className="px-3 py-2 bg-green-600 text-white rounded disabled:opacity-60"
+                type="button"
+                className="flex-1 px-3 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-medium rounded-xl transition cursor-pointer"
+                onClick={() => setStage('fill')}
+              >
+                Quay lại
+              </button>
+              <button
+                type="button"
+                className="flex-1 px-3 py-2.5 bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold rounded-xl shadow-sm transition disabled:opacity-60 cursor-pointer"
                 disabled={loadingBook}
                 onClick={async () => {
                   setBookError(null);
-                  // Validate required
                   const req = selected;
                   if (!req.fullName || !req.email || !req.phone || !req.serviceId || !req.date || !req.time) {
                     setBookError('Vui lòng điền đầy đủ thông tin bắt buộc.');
@@ -942,8 +980,8 @@ const ChatPopup: React.FC<ChatPopupProps> = ({ onClose }) => {
                       sender: 'bot',
                       content: (
                         <div>
-                          <p className="font-semibold text-green-700">Đặt lịch thành công!</p>
-                          <p className="text-sm">Chúng tôi đã ghi nhận yêu cầu của bạn cho {payload.date} {req.time}.</p>
+                          <p className="font-semibold text-teal-700">Đặt lịch thành công!</p>
+                          <p className="text-xs sm:text-sm text-gray-600 mt-0.5">Chúng tôi đã ghi nhận yêu cầu của bạn cho {payload.date} {req.time}.</p>
                         </div>
                       )
                     }]);
@@ -966,26 +1004,29 @@ const ChatPopup: React.FC<ChatPopupProps> = ({ onClose }) => {
       </div>
 
       {/* Chat Input */}
-      <div className="p-4 bg-white border-t border-gray-300 flex items-center rounded-b-3xl">
-        <input
-          type="text"
-          value={inputValue}
-          onChange={(e) => setInputValue(e.target.value)}
-          onKeyPress={(e) => {
-            if (e.key === 'Enter') handleSendMessage();
-          }}
-          className="flex-1 bg-white text-gray-600 p-2 rounded-lg focus:outline-none"
-          placeholder="Nhập tin nhắn của bạn..."
-        />
-        <button
-          onClick={handleSendMessage}
-          className="ml-3 bg-blue-600 hover:bg-blue-700 text-white p-2 rounded-full transition-colors disabled:opacity-50"
-          aria-label="Gửi tin nhắn"
-          disabled={loadingAssist}
-          title={loadingAssist ? 'Đang xử lý...' : 'Gửi'}
-        >
-          <Send size={20} />
-        </button>
+      <div className="p-3 bg-white border-t border-gray-100 shrink-0">
+        <div className="flex items-center gap-2 bg-gray-100/80 border border-gray-200/70 rounded-2xl px-3.5 py-1.5 focus-within:bg-white focus-within:border-teal-500 focus-within:ring-2 focus-within:ring-teal-500/20 transition-all">
+          <input
+            type="text"
+            value={inputValue}
+            onChange={(e) => setInputValue(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') handleSendMessage();
+            }}
+            className="flex-1 bg-transparent text-sm text-gray-800 placeholder:text-gray-400 py-1.5 focus:outline-none"
+            placeholder="Nhập tin nhắn của bạn..."
+          />
+          <button
+            type="button"
+            onClick={handleSendMessage}
+            className="w-9 h-9 rounded-xl bg-teal-600 hover:bg-teal-700 text-white flex items-center justify-center transition-colors disabled:opacity-50 shrink-0 cursor-pointer"
+            aria-label="Gửi tin nhắn"
+            disabled={loadingAssist}
+            title={loadingAssist ? 'Đang xử lý...' : 'Gửi'}
+          >
+            <Send size={16} />
+          </button>
+        </div>
       </div>
     </motion.div>
   );

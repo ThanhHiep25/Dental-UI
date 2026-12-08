@@ -39,47 +39,39 @@ const ScrollTop: React.FC = () => {
 
     return (
         <>
-
-            {
-                showChat && (
+            <div className="fixed bottom-24 lg:bottom-6 right-4 lg:right-6 z-30 flex flex-col items-center gap-2.5">
+                {showChat && (
                     <button
+                        type="button"
                         onClick={toggleChatPopup}
-                        className="fixed bottom-40 right-8 z-30 bg-blue-400 hover:bg-blue-500 text-white p-4 rounded-full shadow-xl border-4 border-white animate-bounce-slow transition-all duration-300 flex items-center justify-center group"
-                        aria-label="Trở về đầu trang"
-                        style={{
-                            boxShadow: "0 4px 24px 0 rgba(255, 193, 7, 0.4)",
-                        }}
+                        className="w-12 h-12 rounded-full bg-teal-600 hover:bg-teal-700 text-white shadow-lg shadow-teal-900/20 border border-teal-500/30 transition-all duration-200 flex items-center justify-center hover:scale-105 cursor-pointer"
+                        aria-label="Mở trợ lý tư vấn"
+                        title="Trợ lý tư vấn"
                     >
-                        <MessageSquare size={20} className="group-hover:scale-110 transition-transform duration-300" />
-
+                        <MessageSquare size={19} />
                     </button>
-                )
-            }
+                )}
+
+                {showTop && (
+                    <button
+                        type="button"
+                        onClick={scrollToTop}
+                        className="w-12 h-12 rounded-full bg-white/95 hover:bg-gray-50 text-gray-700 hover:text-teal-600 border border-gray-200/80 shadow-lg backdrop-blur-md transition-all duration-200 flex items-center justify-center hover:scale-105 cursor-pointer"
+                        aria-label="Trở về đầu trang"
+                        title="Lên đầu trang"
+                    >
+                        <ChevronUp size={22} />
+                    </button>
+                )}
+            </div>
 
             <AnimatePresence>
-                {
-                    isChatPopUpOpen && (
-                        <ChatPopup onClose={toggleChatPopup} />
-                    )
-                }
+                {isChatPopUpOpen && (
+                    <ChatPopup onClose={toggleChatPopup} />
+                )}
             </AnimatePresence>
-
-            {/* Hiển thị scroll top */}
-            {showTop && (
-                <button
-                    onClick={scrollToTop}
-                    className="fixed bottom-20 right-8 z-30 bg-purple-400 hover:bg-purple-500 text-white p-2 rounded-full shadow-xl border-4 border-white  transition-all duration-300 flex items-center justify-center group "
-                    aria-label="Trở về đầu trang"
-                    style={{
-                        boxShadow: "0 4px 24px 0 rgba(255, 193, 7, 0.4)",
-                    }}
-                >
-                    <ChevronUp size={32} className="group-hover:scale-110 transition-transform duration-300" />
-
-                </button>
-            )}
         </>
-    )
+    );
 }
 
 export default ScrollTop;

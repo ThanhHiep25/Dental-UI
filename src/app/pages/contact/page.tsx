@@ -1,470 +1,568 @@
 'use client';
 
-import { useEffect, useState } from "react";
+import { useState, useEffect } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { useTranslation } from "react-i18next";
-import { motion } from "framer-motion";
-import Image from "next/image";
-import { Phone, Mail, MapPin, Clock, Send } from "lucide-react";
+import {
+  MapPin,
+  Phone,
+  Mail,
+  Clock,
+  Send,
+  CalendarCheck,
+  ChevronDown,
+  User,
+  MessageSquare,
+  CheckCircle2,
+  AlertCircle,
+  Building2,
+} from "lucide-react";
+import AppointmentModal from "@/component/model/Appointment";
 
 interface Branch {
-    id: string;
-    name: string;
-    address: string;
-    phone: string;
-    email: string;
-    hours: { day: string; time: string }[];
-    mapUrl: string;
-    latitude: number;
-    longitude: number;
+  id: string;
+  nameKey: string;
+  shortLabelVi: string;
+  address: string;
+  phone: string;
+  email: string;
+  mapUrl: string;
+  hours: {
+    monFri: string;
+    sat: string;
+    sun?: string;
+    holidays?: string;
+  };
 }
 
-const ContactPage: React.FC = () => {
-    const { t } = useTranslation();
-    const [loading, setLoading] = useState(true);
-    const [expandedBranch, setExpandedBranch] = useState<string>("main");
-    const [formData, setFormData] = useState({
-        name: "",
-        email: "",
-        phone: "",
-        message: "",
-    });
-    const [submitStatus, setSubmitStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
+export default function Contact() {
+  const { t } = useTranslation();
+  const [mounted, setMounted] = useState(false);
+  const [isApptOpen, setIsApptOpen] = useState(false);
 
-    useEffect(() => {
-        const timer = setTimeout(() => {
-            setLoading(false);
-        }, 1500);
-        return () => clearTimeout(timer);
-    }, []);
+  const [formData, setFormData] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    message: "",
+  });
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitStatus, setSubmitStatus] = useState<"idle" | "success" | "error">("idle");
+  const [selectedBranchId, setSelectedBranchId] = useState<string>("main");
+  const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
 
-    const branches: Branch[] = [
-        {
-            id: "main",
-            name: t('Dental Center') || "Trung tâm Nha khoa chính",
-            address: "123 Main St, Ho Chi Minh City, Vietnam",
-            phone: "(123) 456-7890",
-            email: "1M9dH@example.com",
-            hours: [
-                { day: "Thứ 2 - Thứ 6", time: "8:00 AM - 6:30 PM" },
-                { day: "Thứ 7", time: "8:00 AM - 5:00 PM" },
-                { day: "Chủ Nhật", time: "Đóng cửa" },
-                { day: "Lễ Tết", time: "Đóng cửa" },
-            ],
-            mapUrl: "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d37153.69102316396!2d106.70712590217592!3d10.772176241829946!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x317525f61562e3c9%3A0xa744f70e7cf9ff0f!2sSala%20Urban%20Park!5e1!3m2!1sen!2sus!4v1758379684893!5m2!1sen!2sus",
-            latitude: 10.772176,
-            longitude: 106.707126,
-        },
-        {
-            id: "branch1",
-            name: t('Chi nhánh 1') || "Chi nhánh 1",
-            address: "456 Branch St, District 1, Ho Chi Minh City",
-            phone: "(123) 456-7891",
-            email: "branch1@example.com",
-            hours: [
-                { day: "Thứ 2 - Thứ 6", time: "8:00 AM - 6:30 PM" },
-                { day: "Thứ 7", time: "8:00 AM - 5:00 PM" },
-                { day: "Chủ Nhật", time: "Đóng cửa" },
-            ],
-            mapUrl: "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3919.493762255889!2d106.66271561477157!3d10.776706362093707!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x31752f4bd0e22451%3A0x79eb07ff7f04797a!2sDistrict%201%2C%20Ho%20Chi%20Minh%20City!5e0!3m2!1sen!2sus!4v1758379684893!5m2!1sen!2sus",
-            latitude: 10.776706,
-            longitude: 106.662716,
-        },
-        {
-            id: "branch2",
-            name: t('Chi nhánh 2') || "Chi nhánh 2",
-            address: "789 Second Branch Ave, District 3, Ho Chi Minh City",
-            phone: "(123) 456-7892",
-            email: "branch2@example.com",
-            hours: [
-                { day: "Thứ 2 - Thứ 6", time: "8:00 AM - 6:30 PM" },
-                { day: "Thứ 7", time: "8:00 AM - 5:00 PM" },
-                { day: "Chủ Nhật", time: "10:00 AM - 4:00 PM" },
-            ],
-            mapUrl: "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3919.493762255889!2d106.68177411477157!3d10.784806362093707!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x31752f4bd0e22451%3A0x79eb07ff7f04797a!2sDistrict%203%2C%20Ho%20Chi%20Minh%20City!5e0!3m2!1sen!2sus!4v1758379684893!5m2!1sen!2sus",
-            latitude: 10.784806,
-            longitude: 106.681774,
-        },
-    ];
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
-    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-        const { name, value } = e.target;
-        setFormData(prev => ({ ...prev, [name]: value }));
-    };
+  const branches: Branch[] = [
+    {
+      id: "main",
+      nameKey: "contact_branch_main_name",
+      shortLabelVi: "Main",
+      address: "123 Main St, Ho Chi Minh City, Vietnam",
+      phone: "(123) 456-7890",
+      email: "1M9dH@example.com",
+      mapUrl:
+        "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d37153.69102316396!2d106.70712590217592!3d10.772176241829946!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x317525f61562e3c9%3A0xa744f70e7cf9ff0f!2sSala%20Urban%20Park!5e1!3m2!1sen!2sus!4v1758379684893!5m2!1sen!2sus",
+      hours: {
+        monFri: "8:00 AM - 6:30 PM",
+        sat: "8:00 AM - 5:00 PM",
+        sun: "closed",
+        holidays: "closed",
+      },
+    },
+    {
+      id: "branch1",
+      nameKey: "contact_branch_1_name",
+      shortLabelVi: "Q.1",
+      address: "456 Branch St, District 1, Ho Chi Minh City",
+      phone: "(123) 456-7891",
+      email: "branch1@example.com",
+      mapUrl:
+        "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3919.493762255889!2d106.66271561477157!3d10.776706362093707!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x31752f4bd0e22451%3A0x79eb07ff7f04797a!2sDistrict%201%2C%20Ho%20Chi%20Minh%20City!5e0!3m2!1sen!2sus!4v1758379684893!5m2!1sen!2sus",
+      hours: {
+        monFri: "8:00 AM - 6:30 PM",
+        sat: "8:00 AM - 5:00 PM",
+        sun: "closed",
+      },
+    },
+    {
+      id: "branch2",
+      nameKey: "contact_branch_2_name",
+      address: "789 Second Branch Ave, District 3, Ho Chi Minh City",
+      shortLabelVi: "Q.3",
+      phone: "(123) 456-7892",
+      email: "branch2@example.com",
+      mapUrl:
+        "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3919.493762255889!2d106.68177411477157!3d10.784806362093707!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x31752f4bd0e22451%3A0x79eb07ff7f04797a!2sDistrict%203%2C%20Ho%20Chi%20Minh%20City!5e0!3m2!1sen!2sus!4v1758379684893!5m2!1sen!2sus",
+      hours: {
+        monFri: "8:00 AM - 6:30 PM",
+        sat: "8:00 AM - 5:00 PM",
+        sun: "10:00 AM - 4:00 PM",
+      },
+    },
+  ];
 
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        setSubmitStatus("loading");
-        try {
-            await new Promise(resolve => setTimeout(resolve, 1500));
-            setSubmitStatus("success");
-            setFormData({ name: "", email: "", phone: "", message: "" });
-            setTimeout(() => setSubmitStatus("idle"), 3000);
-        } catch (error) {
-            setSubmitStatus("error");
-            setTimeout(() => setSubmitStatus("idle"), 3000);
-        }
-    };
+  const activeBranch = branches.find((b) => b.id === selectedBranchId) ?? branches[0];
 
-    if (loading) {
-        return (
-            <div className="flex items-center justify-center h-screen">
-                <motion.img
-                    src="/cardio-unscreen.gif"
-                    alt="Loading..."
-                    transition={{ duration: 1, repeat: Infinity }}
-                    className="w-32 h-32"
-                />
-            </div>
-        );
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSubmitting(true);
+    setSubmitStatus("idle");
+
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      setSubmitStatus("success");
+      setFormData({ name: "", email: "", phone: "", message: "" });
+    } catch {
+      setSubmitStatus("error");
+    } finally {
+      setIsSubmitting(false);
     }
+  };
 
-return (
-    <div className="w-full bg-gradient-to-b from-white via-purple-50/30 to-white">
-        {/* Hero Section */}
-        <section className="bg-gradient-to-r from-purple-600 via-blue-600 to-purple-700 text-white py-16 md:py-24 px-4">
+  const faqs = [
+    { qKey: "contact_faq1_q", aKey: "contact_faq1_a" },
+    { qKey: "contact_faq2_q", aKey: "contact_faq2_a" },
+    { qKey: "contact_faq3_q", aKey: "contact_faq3_a" },
+    { qKey: "contact_faq4_q", aKey: "contact_faq4_a" },
+  ];
+
+  const stats = [
+    { valueKey: "contact_stat1_value", labelKey: "contact_stat1_label" },
+    { valueKey: "contact_stat2_value", labelKey: "contact_stat2_label" },
+    { valueKey: "contact_stat3_value", labelKey: "contact_stat3_label" },
+    { valueKey: "contact_stat4_value", labelKey: "contact_stat4_label" },
+  ];
+
+  if (!mounted) return null;
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-sky-50/80 via-white to-slate-50/70">
+      {/* Light Editorial Header + Trust Stats */}
+      <section className="relative overflow-hidden border-b border-sky-100/80 bg-gradient-to-b from-sky-50/90 to-white pt-12 pb-10 md:pt-16 md:pb-12">
+        <div className="absolute -top-24 right-0 w-72 h-72 rounded-full bg-teal-200/20 blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-24 left-0 w-72 h-72 rounded-full bg-sky-200/25 blur-3xl pointer-events-none" />
+
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6">
+          <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-8">
             <motion.div
-                className="max-w-6xl mx-auto text-center"
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6 }}
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45 }}
+              className="max-w-2xl"
             >
-                <div className="flex justify-center mb-6">
-                    <Image
-                        src="/LOGO/tooth.png"
-                        alt="Nha khoa Logo"
-                        width={100}
-                        height={100}
-                        priority
-                        className="drop-shadow-lg"
-                    />
-                </div>
-                <h1 className="text-5xl md:text-6xl roboto-900 mb-4 leading-tight font-bold">
-                    {t('name_dental') || "Nha Khoa Chuyên Nghiệp"}
-                </h1>
-                <p className="text-xl md:text-2xl text-purple-100 roboto-600 mb-6">
-                    Liên hệ với chúng tôi - Chăm sóc sức khỏe răng miệng của bạn
-                </p>
-                <div className="flex flex-wrap justify-center gap-4">
-                    <a href="tel:0123456789" className="inline-flex items-center gap-2 bg-white text-purple-600 px-8 py-3 rounded-lg font-bold hover:bg-purple-100 transition duration-300">
-                        <Phone size={20} />
-                        Gọi ngay: 0123456789
-                    </a>
-                    <a href="mailto:1M9dH@example.com" className="inline-flex items-center gap-2 bg-purple-500 text-white px-8 py-3 rounded-lg font-bold hover:bg-purple-700 transition duration-300">
-                        <Mail size={20} />
-                        Email ngay
-                    </a>
-                </div>
+              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-slate-900 tracking-tight text-balance mb-3">
+                {t("contact_hero_title")}
+              </h1>
+
+              <p className="text-base sm:text-lg text-slate-600 text-pretty">
+                {t("contact_hero_subtitle")}
+              </p>
             </motion.div>
-        </section>
 
-        {/* Contact Info Section */}
-        <section className="max-w-6xl mx-auto px-4 py-16">
-            <motion.h2
-                className="text-4xl roboto-900 font-bold text-center mb-12 text-gray-800"
-                initial={{ opacity: 0 }}
-                whileInView={{ opacity: 1 }}
-                transition={{ duration: 0.6 }}
-                viewport={{ once: true }}
+            {/* Compact 4-Stat Strip */}
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45, delay: 0.08 }}
+              className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 shrink-0"
             >
-                Các Chi Nhánh Của Chúng Tôi
-            </motion.h2>
-
-            <div className="grid md:grid-cols-3 gap-8 mb-12">
-                {branches.map((branch, idx) => (
-                    <motion.div
-                        key={branch.id}
-                        initial={{ opacity: 0, y: 20 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.5, delay: idx * 0.1 }}
-                        viewport={{ once: true }}
-                        className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all duration-300 overflow-hidden border border-purple-100"
-                    >
-                        <div className="bg-gradient-to-r from-purple-500 to-blue-500 h-1"></div>
-                        <div className="p-6">
-                            <h3 className="text-xl roboto-900 font-bold text-gray-800 mb-4">{branch.name}</h3>
-
-                            <div className="space-y-3 mb-6">
-                                <div className="flex items-start gap-3 text-gray-700">
-                                    <MapPin size={20} className="text-purple-600 flex-shrink-0 mt-1" />
-                                    <p className="text-sm">{branch.address}</p>
-                                </div>
-                                <div className="flex items-center gap-3 text-gray-700">
-                                    <Phone size={20} className="text-purple-600 flex-shrink-0" />
-                                    <a href={`tel:${branch.phone}`} className="text-sm font-semibold hover:text-purple-600 transition">
-                                        {branch.phone}
-                                    </a>
-                                </div>
-                                <div className="flex items-center gap-3 text-gray-700">
-                                    <Mail size={20} className="text-purple-600 flex-shrink-0" />
-                                    <a href={`mailto:${branch.email}`} className="text-sm hover:text-purple-600 transition">
-                                        {branch.email}
-                                    </a>
-                                </div>
-                            </div>
-
-                            <button
-                                onClick={() => setExpandedBranch(expandedBranch === branch.id ? "" : branch.id)}
-                                className="w-full bg-gradient-to-r from-purple-500 to-blue-500 text-white py-2 rounded-lg roboto-700 hover:shadow-lg transition"
-                            >
-                                {expandedBranch === branch.id ? "Ẩn chi tiết" : "Xem chi tiết"}
-                            </button>
-                        </div>
-                    </motion.div>
-                ))}
-            </div>
-
-            {/* Expanded Branch Details */}
-            {expandedBranch && (
-                <motion.div
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: "auto" }}
-                    exit={{ opacity: 0, height: 0 }}
-                    transition={{ duration: 0.5 }}
-                    className="bg-white rounded-xl shadow-2xl overflow-hidden border-2 border-purple-200 mb-12"
+              {stats.map((stat, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-xl bg-white border border-slate-200/80 px-4 py-3 shadow-xs text-center sm:text-left"
                 >
-                    <div className="p-8">
-                        <h3 className="text-3xl roboto-900 font-bold text-gray-800 mb-8">
-                            {branches.find(b => b.id === expandedBranch)?.name}
-                        </h3>
-
-                        <div className="grid md:grid-cols-2 gap-8">
-                            {/* Map */}
-                            <motion.div
-                                initial={{ opacity: 0, x: -20 }}
-                                animate={{ opacity: 1, x: 0 }}
-                                transition={{ duration: 0.5 }}
-                                className="rounded-lg overflow-hidden shadow-lg"
-                            >
-                                <iframe
-                                    src={branches.find(b => b.id === expandedBranch)?.mapUrl}
-                                    className="w-full h-96"
-                                    allowFullScreen
-                                    loading="lazy"
-                                    referrerPolicy="no-referrer-when-downgrade"
-                                    title={`Map - ${branches.find(b => b.id === expandedBranch)?.name}`}
-                                ></iframe>
-                            </motion.div>
-
-                            {/* Hours & Details */}
-                            <motion.div
-                                initial={{ opacity: 0, x: 20 }}
-                                animate={{ opacity: 1, x: 0 }}
-                                transition={{ duration: 0.5 }}
-                                className="space-y-6"
-                            >
-                                <div>
-                                    <h4 className="text-xl roboto-900 font-bold text-gray-800 mb-4 flex items-center gap-2">
-                                        <Clock size={24} className="text-purple-600" />
-                                        Giờ hoạt động
-                                    </h4>
-                                    <div className="space-y-2 bg-purple-50 p-4 rounded-lg">
-                                        {branches.find(b => b.id === expandedBranch)?.hours.map((hour, idx) => (
-                                            <div key={idx} className="flex justify-between items-center">
-                                                <span className="font-semibold text-gray-700">{hour.day}:</span>
-                                                <span className="text-purple-600 font-bold roboto-700">{hour.time}</span>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-
-                                <div className="bg-gradient-to-br from-blue-50 to-purple-50 p-6 rounded-lg">
-                                    <p className="text-gray-700 mb-3">📞 <strong>Hotline:</strong></p>
-                                    <a href={`tel:${branches.find(b => b.id === expandedBranch)?.phone}`} className="text-lg roboto-900 text-purple-600 hover:text-purple-800 transition">
-                                        {branches.find(b => b.id === expandedBranch)?.phone}
-                                    </a>
-                                </div>
-
-                                <div className="bg-gradient-to-br from-purple-50 to-blue-50 p-6 rounded-lg">
-                                    <p className="text-gray-700 mb-3">📧 <strong>Email:</strong></p>
-                                    <a href={`mailto:${branches.find(b => b.id === expandedBranch)?.email}`} className="text-lg roboto-900 text-purple-600 hover:text-purple-800 transition">
-                                        {branches.find(b => b.id === expandedBranch)?.email}
-                                    </a>
-                                </div>
-                            </motion.div>
-                        </div>
-                    </div>
-                </motion.div>
-            )}
-        </section>
-
-        {/* Contact Form Section */}
-        <section className="bg-gradient-to-r from-purple-600 to-blue-600 py-16 px-4">
-            <motion.div
-                className="max-w-2xl mx-auto"
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6 }}
-                viewport={{ once: true }}
-            >
-                <h2 className="text-4xl roboto-900 text-white text-center mb-3">Liên Hệ Với Chúng Tôi</h2>
-                <p className="text-purple-100 text-center mb-8">Để lại lời nhắn và chúng tôi sẽ liên hệ lại trong thời gian soonest</p>
-
-                <form onSubmit={handleSubmit} className="bg-white rounded-xl shadow-2xl p-8">
-                    <div className="grid md:grid-cols-2 gap-6 mb-6">
-                        <div>
-                            <label className="block text-gray-700 roboto-700 mb-2">Họ và Tên</label>
-                            <input
-                                type="text"
-                                name="name"
-                                value={formData.name}
-                                onChange={handleInputChange}
-                                required
-                                placeholder="Nhập họ và tên của bạn"
-                                className="w-full px-4 py-3 border-2 border-purple-200 rounded-lg focus:outline-none focus:border-purple-600 transition"
-                            />
-                        </div>
-                        <div>
-                            <label className="block text-gray-700 roboto-700 mb-2">Số Điện Thoại</label>
-                            <input
-                                type="tel"
-                                name="phone"
-                                value={formData.phone}
-                                onChange={handleInputChange}
-                                required
-                                placeholder="0123456789"
-                                className="w-full px-4 py-3 border-2 border-purple-200 rounded-lg focus:outline-none focus:border-purple-600 transition"
-                            />
-                        </div>
-                    </div>
-
-                    <div className="mb-6">
-                        <label className="block text-gray-700 roboto-700 mb-2">Email</label>
-                        <input
-                            type="email"
-                            name="email"
-                            value={formData.email}
-                            onChange={handleInputChange}
-                            required
-                            placeholder="email@example.com"
-                            className="w-full px-4 py-3 border-2 border-purple-200 rounded-lg focus:outline-none focus:border-purple-600 transition"
-                        />
-                    </div>
-
-                    <div className="mb-6">
-                        <label className="block text-gray-700 roboto-700 mb-2">Lời Nhắn</label>
-                        <textarea
-                            name="message"
-                            value={formData.message}
-                            onChange={handleInputChange}
-                            required
-                            rows={5}
-                            placeholder="Nhập lời nhắn của bạn..."
-                            className="w-full px-4 py-3 border-2 border-purple-200 rounded-lg focus:outline-none focus:border-purple-600 transition resize-none"
-                        ></textarea>
-                    </div>
-
-                    <motion.button
-                        type="submit"
-                        disabled={submitStatus === "loading"}
-                        whileHover={{ scale: 1.02 }}
-                        whileTap={{ scale: 0.98 }}
-                        className="w-full bg-gradient-to-r from-purple-600 to-blue-600 text-white py-3 rounded-lg roboto-900 text-lg hover:shadow-lg transition disabled:opacity-70"
-                    >
-                        {submitStatus === "loading" && <span>Đang gửi...</span>}
-                        {submitStatus === "success" && <span>✓ Gửi thành công!</span>}
-                        {submitStatus === "error" && <span>✗ Lỗi! Vui lòng thử lại</span>}
-                        {submitStatus === "idle" && (
-                            <span className="flex items-center justify-center gap-2">
-                                <Send size={20} />
-                                Gửi Thông Tin
-                            </span>
-                        )}
-                    </motion.button>
-                </form>
+                  <div className="text-xl sm:text-2xl font-bold text-teal-600 tracking-tight">
+                    {t(stat.valueKey)}
+                  </div>
+                  <div className="text-xs text-slate-500 font-medium mt-0.5">
+                    {t(stat.labelKey)}
+                  </div>
+                </div>
+              ))}
             </motion.div>
-        </section>
+          </div>
+        </div>
+      </section>
 
-        {/* FAQ/Additional Info Section */}
-        <section className="max-w-6xl mx-auto px-4 py-16">
-            <motion.h2
-                className="text-4xl roboto-900 text-center mb-12 text-gray-800"
-                initial={{ opacity: 0 }}
-                whileInView={{ opacity: 1 }}
-                transition={{ duration: 0.6 }}
-                viewport={{ once: true }}
-            >
-                Các Câu Hỏi Thường Gặp
-            </motion.h2>
+      {/* Main Contact Hub: 2-Column Split */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 md:py-14 space-y-16">
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Left Column: Branch Switcher + Details + Live Map */}
+          <div className="lg:col-span-5 space-y-5">
+            <div className="rounded-2xl bg-white border border-slate-200 shadow-sm p-5 sm:p-6">
+              <div className="flex items-center gap-2.5 mb-4">
+                <div className="w-9 h-9 rounded-xl bg-sky-50 text-teal-600 flex items-center justify-center border border-teal-100">
+                  <Building2 className="w-4 h-4" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold text-slate-900">
+                    {t("contact_branches_title")}
+                  </h2>
+                </div>
+              </div>
 
-            <div className="grid md:grid-cols-2 gap-8">
-                {[
-                    { q: "Giờ hoạt động là mấy giờ?", a: "Chúng tôi mở cửa từ 8:00 AM đến 6:30 PM từ Thứ 2 đến Thứ 6, và 8:00 AM đến 5:00 PM vào Thứ 7." },
-                    { q: "Làm cách nào để đặt lịch hẹn?", a: "Bạn có thể gọi trực tiếp cho chúng tôi hoặc sử dụng mẫu liên hệ trên trang web." },
-                    { q: "Các dịch vụ nào bạn cung cấp?", a: "Chúng tôi cung cấp nhiều dịch vụ nha khoa từ khám tổng quát đến các điều trị chuyên sâu." },
-                    { q: "Chi phí khám như thế nào?", a: "Vui lòng liên hệ với các chi nhánh để được tư vấn chi phí chi tiết." },
-                ].map((faq, idx) => (
-                    <motion.div
-                        key={idx}
-                        initial={{ opacity: 0, y: 20 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.5, delay: idx * 0.1 }}
-                        viewport={{ once: true }}
-                        className="bg-gradient-to-br from-purple-50 to-blue-50 p-6 rounded-lg border-l-4 border-purple-600"
+              {/* Branch Selector Pills */}
+              <div className="space-y-2 mb-5">
+                {branches.map((branch) => {
+                  const isActive = branch.id === activeBranch.id;
+                  return (
+                    <button
+                      key={branch.id}
+                      type="button"
+                      onClick={() => setSelectedBranchId(branch.id)}
+                      className={`w-full text-left px-4 py-3 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-3 ${
+                        isActive
+                          ? "bg-teal-600 text-white border-teal-600 shadow-sm"
+                          : "bg-slate-50/70 text-slate-700 border-slate-200 hover:border-teal-300 hover:bg-sky-50/60"
+                      }`}
                     >
-                        <h4 className="text-lg roboto-900 text-gray-800 mb-2">{faq.q}</h4>
-                        <p className="text-gray-700">{faq.a}</p>
-                    </motion.div>
-                ))}
-            </div>
-        </section>
-
-        {/* Quick Stats Section */}
-        <section className="bg-gradient-to-r from-purple-100 to-blue-100 py-16 px-4">
-            <motion.div
-                className="max-w-6xl mx-auto"
-                initial={{ opacity: 0 }}
-                whileInView={{ opacity: 1 }}
-                transition={{ duration: 0.6 }}
-                viewport={{ once: true }}
-            >
-                <div className="grid md:grid-cols-4 gap-8 text-center">
-                    {[
-                        { number: "15+", label: "Năm kinh nghiệm" },
-                        { number: "50K+", label: "Bệnh nhân hài lòng" },
-                        { number: "3", label: "Chi nhánh" },
-                        { number: "24/7", label: "Hỗ trợ khách hàng" },
-                    ].map((stat, idx) => (
-                        <motion.div
-                            key={idx}
-                            initial={{ opacity: 0, scale: 0.8 }}
-                            whileInView={{ opacity: 1, scale: 1 }}
-                            transition={{ duration: 0.5, delay: idx * 0.1 }}
-                            viewport={{ once: true }}
-                            className="bg-white rounded-lg p-6 shadow-md"
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold truncate">
+                          {t(branch.nameKey)}
+                        </div>
+                        <div
+                          className={`text-xs truncate mt-0.5 ${
+                            isActive ? "text-teal-50" : "text-slate-500"
+                          }`}
                         >
-                            <p className="text-4xl roboto-900 text-purple-600 mb-2">{stat.number}</p>
-                            <p className="text-gray-700 roboto-700">{stat.label}</p>
+                          {branch.address}
+                        </div>
+                      </div>
+                      <MapPin
+                        className={`w-4 h-4 shrink-0 ${
+                          isActive ? "text-white" : "text-teal-600"
+                        }`}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Active Branch Details */}
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={activeBranch.id}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.2 }}
+                  className="space-y-4"
+                >
+                  <div className="rounded-xl bg-slate-50/80 border border-slate-100 p-4 space-y-2.5 text-sm">
+                    <div className="flex items-start gap-2.5 text-slate-700">
+                      <MapPin className="w-4 h-4 text-teal-600 shrink-0 mt-0.5" />
+                      <span>{activeBranch.address}</span>
+                    </div>
+                    <div className="flex items-center gap-2.5">
+                      <Phone className="w-4 h-4 text-teal-600 shrink-0" />
+                      <a
+                        href={`tel:${activeBranch.phone.replace(/[^\d+]/g, "")}`}
+                        className="font-semibold text-slate-800 hover:text-teal-600 transition-colors"
+                      >
+                        {activeBranch.phone}
+                      </a>
+                    </div>
+                    <div className="flex items-center gap-2.5">
+                      <Mail className="w-4 h-4 text-teal-600 shrink-0" />
+                      <a
+                        href={`mailto:${activeBranch.email}`}
+                        className="text-slate-700 hover:text-teal-600 transition-colors break-all"
+                      >
+                        {activeBranch.email}
+                      </a>
+                    </div>
+                  </div>
+
+                  {/* Working Hours */}
+                  <div className="rounded-xl border border-slate-100 p-4">
+                    <div className="flex items-center gap-2 text-sm font-bold text-slate-900 mb-3">
+                      <Clock className="w-4 h-4 text-teal-600" />
+                      <span>{t("contact_hours_label")}</span>
+                    </div>
+                    <div className="space-y-2 text-xs sm:text-sm">
+                      <div className="flex items-center justify-between">
+                        <span className="text-slate-600">{t("contact_hours_mon_fri")}</span>
+                        <span className="font-semibold text-slate-900">
+                          {activeBranch.hours.monFri}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-slate-600">{t("contact_hours_sat")}</span>
+                        <span className="font-semibold text-slate-900">
+                          {activeBranch.hours.sat}
+                        </span>
+                      </div>
+                      {activeBranch.hours.sun && (
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-600">{t("contact_hours_sun")}</span>
+                          <span
+                            className={`font-semibold ${
+                              activeBranch.hours.sun === "closed"
+                                ? "text-rose-600"
+                                : "text-slate-900"
+                            }`}
+                          >
+                            {activeBranch.hours.sun === "closed"
+                              ? t("contact_hours_closed")
+                              : activeBranch.hours.sun}
+                          </span>
+                        </div>
+                      )}
+                      {activeBranch.hours.holidays && (
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-600">{t("contact_hours_holidays")}</span>
+                          <span className="font-semibold text-rose-600">
+                            {t("contact_hours_closed")}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Embedded Map */}
+                  <div className="h-56 w-full rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
+                    <iframe
+                      src={activeBranch.mapUrl}
+                      width="100%"
+                      height="100%"
+                      style={{ border: 0 }}
+                      allowFullScreen
+                      loading="lazy"
+                      referrerPolicy="no-referrer-when-downgrade"
+                      title={t(activeBranch.nameKey)}
+                    />
+                  </div>
+                </motion.div>
+              </AnimatePresence>
+            </div>
+          </div>
+
+          {/* Right Column: Contact Form + Quick Appointment Banner */}
+          <div id="contact-form" className="lg:col-span-7 scroll-mt-24 space-y-6">
+            <div className="rounded-2xl bg-white p-6 sm:p-8 shadow-sm border border-slate-200">
+              <div className="mb-6">
+                <h2 className="text-2xl font-bold text-slate-900 text-balance mb-1.5">
+                  {t("contact_form_title")}
+                </h2>
+                <p className="text-sm sm:text-base text-slate-600 text-pretty">
+                  {t("contact_form_subtitle")}
+                </p>
+              </div>
+
+              {submitStatus === "success" && (
+                <div className="mb-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center gap-3 text-sm">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                  <span>{t("contact_form_success")}</span>
+                </div>
+              )}
+
+              {submitStatus === "error" && (
+                <div className="mb-6 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex items-center gap-3 text-sm">
+                  <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
+                  <span>{t("contact_form_error")}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleSubmit} className="space-y-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                  <div>
+                    <label
+                      htmlFor="contact-name"
+                      className="block text-sm font-medium text-slate-700 mb-1.5"
+                    >
+                      {t("contact_form_name")} <span className="text-rose-500">*</span>
+                    </label>
+                    <div className="relative">
+                      <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        id="contact-name"
+                        type="text"
+                        value={formData.name}
+                        onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                        placeholder={t("contact_form_name_placeholder")}
+                        required
+                        className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 text-slate-900 text-sm focus:bg-white focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 outline-none transition-all"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="contact-phone"
+                      className="block text-sm font-medium text-slate-700 mb-1.5"
+                    >
+                      {t("contact_form_phone")}
+                    </label>
+                    <div className="relative">
+                      <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        id="contact-phone"
+                        type="tel"
+                        value={formData.phone}
+                        onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                        placeholder={t("contact_form_phone_placeholder")}
+                        className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 text-slate-900 text-sm focus:bg-white focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 outline-none transition-all"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="contact-email"
+                    className="block text-sm font-medium text-slate-700 mb-1.5"
+                  >
+                    {t("contact_form_email")} <span className="text-rose-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      id="contact-email"
+                      type="email"
+                      value={formData.email}
+                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                      placeholder={t("contact_form_email_placeholder")}
+                      required
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 text-slate-900 text-sm focus:bg-white focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 outline-none transition-all"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="contact-message"
+                    className="block text-sm font-medium text-slate-700 mb-1.5"
+                  >
+                    {t("contact_form_message")} <span className="text-rose-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <MessageSquare className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5 pointer-events-none" />
+                    <textarea
+                      id="contact-message"
+                      rows={5}
+                      value={formData.message}
+                      onChange={(e) => setFormData({ ...formData, message: e.target.value })}
+                      placeholder={t("contact_form_message_placeholder")}
+                      required
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 text-slate-900 text-sm focus:bg-white focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 outline-none transition-all resize-none"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="w-full inline-flex items-center justify-center gap-2 py-3 px-6 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white font-semibold text-sm sm:text-base shadow-sm transition-colors cursor-pointer"
+                >
+                  <Send className="w-4 h-4" />
+                  <span>
+                    {isSubmitting ? t("contact_form_submitting") : t("contact_form_submit")}
+                  </span>
+                </button>
+              </form>
+            </div>
+
+            {/* Direct Booking Callout Card */}
+            <div className="rounded-2xl bg-gradient-to-r from-sky-700 to-teal-600 text-white p-6 sm:p-7 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+              <div>
+                <h3 className="text-lg sm:text-xl font-bold text-balance mb-1">
+                  {t("contact_cta_title")}
+                </h3>
+                <p className="text-sm text-sky-100 text-pretty">
+                  {t("contact_cta_desc")}
+                </p>
+              </div>
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsApptOpen(true)}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white text-teal-700 hover:bg-sky-50 font-semibold text-sm shadow-xs transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <CalendarCheck className="w-4 h-4" />
+                  <span>{t("contact_cta_book")}</span>
+                </button>
+                <a
+                  href="tel:1234567890"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-teal-900/35 hover:bg-teal-900/55 border border-white/25 text-white font-semibold text-sm transition-colors whitespace-nowrap"
+                >
+                  <Phone className="w-4 h-4" />
+                  <span>(123) 456-7890</span>
+                </a>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* FAQ Section: 2-Column Split with Interactive Accordion */}
+        <section className="pt-4 border-t border-slate-200/80">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start pt-8">
+            <div className="lg:col-span-4">
+              <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 text-balance mb-2.5">
+                {t("contact_faq_title")}
+              </h2>
+              <p className="text-sm sm:text-base text-slate-600 text-pretty">
+                {t("contact_faq_subtitle")}
+              </p>
+            </div>
+
+            <div className="lg:col-span-8 space-y-3">
+              {faqs.map((faq, idx) => {
+                const isOpen = openFaqIdx === idx;
+                return (
+                  <div
+                    key={idx}
+                    className={`rounded-2xl bg-white border transition-colors ${
+                      isOpen
+                        ? "border-teal-200 shadow-sm"
+                        : "border-slate-200 hover:border-teal-200"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
+                      aria-expanded={isOpen}
+                      className="w-full px-5 py-4 text-left flex items-center justify-between gap-4 cursor-pointer"
+                    >
+                      <span className="text-sm sm:text-base font-semibold text-slate-900">
+                        {t(faq.qKey)}
+                      </span>
+                      <ChevronDown
+                        className={`w-4 h-4 text-teal-600 shrink-0 transition-transform duration-200 ${
+                          isOpen ? "rotate-180" : ""
+                        }`}
+                      />
+                    </button>
+                    <AnimatePresence initial={false}>
+                      {isOpen && (
+                        <motion.div
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: "auto", opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={{ duration: 0.2 }}
+                          className="overflow-hidden"
+                        >
+                          <div className="px-5 pb-4 pt-0 text-sm text-slate-600 leading-relaxed text-pretty border-t border-slate-100 mt-0 pt-3">
+                            {t(faq.aKey)}
+                          </div>
                         </motion.div>
-                    ))}
-                </div>
-            </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         </section>
+      </div>
 
-        {/* CTA Section */}
-        <section className="bg-gradient-to-r from-purple-700 to-blue-700 text-white py-16 px-4">
-            <motion.div
-                className="max-w-4xl mx-auto text-center"
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6 }}
-                viewport={{ once: true }}
-            >
-                <h2 className="text-4xl roboto-900 mb-4">Sẵn Sàng Để Nụ Cười Của Bạn Rạng Rỡ?</h2>
-                <p className="text-xl text-purple-100 mb-8">Hãy liên hệ với chúng tôi ngay hôm nay để đặt lịch hẹn hoặc tìm hiểu thêm về dịch vụ của chúng tôi</p>
-                <div className="flex flex-wrap justify-center gap-4">
-                    <a href="tel:0123456789" className="inline-flex items-center gap-2 bg-white text-purple-600 px-8 py-3 rounded-lg font-bold hover:bg-purple-50 transition duration-300">
-                        <Phone size={20} />
-                        Gọi ngay
-                    </a>
-                    <a href="#contact-form" className="inline-flex items-center gap-2 bg-transparent text-white border-2 border-white px-8 py-3 rounded-lg font-bold hover:bg-white/10 transition duration-300">
-                        <Mail size={20} />
-                        Gửi lời nhắn
-                    </a>
-                </div>
-            </motion.div>
-        </section>
+      {/* Appointment Modal */}
+      <AppointmentModal
+        isOpen={isApptOpen}
+        onClose={() => setIsApptOpen(false)}
+      />
     </div>
-);
-};
-
-export default ContactPage;
+  );
+}

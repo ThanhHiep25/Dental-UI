@@ -103,9 +103,10 @@ http.interceptors.response.use(
   async (error: AxiosError) => {
     try {
       const resp = error?.response;
+      const cfg = resp?.config || error?.config;
       // Build a safe info object with fallbacks to avoid empty object logs
       const info: Record<string, unknown> = {
-        url: resp?.config ? ((resp.config.baseURL || '') + (resp.config.url || '')) : undefined,
+        url: cfg ? ((cfg.baseURL || '') + (cfg.url || '')) : undefined,
         status: resp?.status ?? undefined,
         data: resp?.data ?? undefined,
         message: error?.message ?? undefined,
@@ -114,17 +115,19 @@ http.interceptors.response.use(
         timestamp: Date.now(),
       };
 
-      // If the info object has no useful properties, fall back to error.toJSON() or stack
-      const hasUseful = Object.values(info).some((v) => v !== undefined && v !== null && !(Array.isArray(v) && v.length === 0));
+      // Check meaningful fields (excluding timestamp) and use console.warn so
+      // handled API/network errors do not trigger Next.js dev error overlay.
+      const hasUseful = [info.url, info.status, info.data, info.message, info.code].some(
+        (v) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && v.length === 0)
+      );
       if (hasUseful) {
-        console.error('[http] Response error <-', info);
+        console.warn('[http] Response error <-', info);
       } else {
         try {
-          // AxiosError may provide toJSON for better serialization
           const alt = (error as any)?.toJSON ? (error as any).toJSON() : { message: error?.message, stack: error?.stack };
-          console.error('[http] Response error <-', alt);
-        } catch (e) {
-          console.error('[http] Response error <-', error);
+          console.warn('[http] Response error <-', alt);
+        } catch {
+          console.warn('[http] Response error <-', error);
         }
       }
       try {
